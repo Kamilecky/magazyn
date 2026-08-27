@@ -2,6 +2,7 @@
 {% block title %}Import planu zmianowego{% endblock %}
 
 {% block content %}
+{% include 'pracownicy/_workflow_progress.html' with workflow=workflow krok=4 %}
 <div class="d-flex align-items-center gap-2 mb-4">
   <i class="bi bi-calendar-week-fill fs-3 text-primary"></i>
   <div class="flex-grow-1">
@@ -41,6 +42,7 @@
         <form method="post" id="configForm">
           {% csrf_token %}
           <input type="hidden" name="action" value="save_config">
+          {% if workflow %}<input type="hidden" name="workflow" value="1">{% endif %}
           <div class="row g-3 align-items-end">
             <div class="col-sm-4">
               <label class="form-label small mb-1 fw-semibold">
@@ -96,6 +98,7 @@
         <form method="post" enctype="multipart/form-data" id="uploadForm">
           {% csrf_token %}
           <input type="hidden" name="action" value="upload">
+          {% if workflow %}<input type="hidden" name="workflow" value="1">{% endif %}
           <div class="mb-3">
             <label class="form-label">Data planu</label>
             <input type="date" name="data_planu" id="dataPlanu" class="form-control"
@@ -231,11 +234,13 @@
     <input type="hidden" name="action" value="confirm">
     <input type="hidden" name="tmp_uuid" value="{{ tmp_uuid }}">
     <input type="hidden" name="data_planu" value="{{ data_planu }}">
+    {% if workflow %}<input type="hidden" name="workflow" value="1">{% endif %}
     <button type="submit" class="btn btn-success">
-      <i class="bi bi-check-lg me-1"></i>Zatwierdź i zapisz do bazy
+      {% if workflow %}<i class="bi bi-check-lg me-1"></i>Zatwierdź i zakończ workflow
+      {% else %}<i class="bi bi-check-lg me-1"></i>Zatwierdź i zapisz do bazy{% endif %}
     </button>
   </form>
-  <a href="{% url 'import_danych:import_plan_zmianowy' %}" class="btn btn-outline-secondary">
+  <a href="{% url 'import_danych:import_plan_zmianowy' %}{% if workflow %}?workflow=1{% endif %}" class="btn btn-outline-secondary">
     <i class="bi bi-arrow-left me-1"></i>Wróć (anuluj)
   </a>
 </div>

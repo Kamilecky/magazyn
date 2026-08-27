@@ -63,6 +63,22 @@
     #sidebar.collapsed .sidebar-link span { opacity: 0; width: 0; pointer-events: none; }
     #sidebar.collapsed .sidebar-link { justify-content: center; padding: 7px 0; margin: 1px 4px; }
 
+    /* Workflow — pasek postępu na stronach kroków */
+    .workflow-progress { display: flex; align-items: center; gap: 6px; margin-bottom: 1rem; }
+    .workflow-progress .step {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .78rem; color: #6c757d; white-space: nowrap;
+    }
+    .workflow-progress .step-num {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: #e9ecef; color: #6c757d; font-weight: 700; font-size: .72rem; flex-shrink: 0;
+    }
+    .workflow-progress .step.done .step-num { background: #198754; color: #fff; }
+    .workflow-progress .step.current .step-num { background: #0d6efd; color: #fff; }
+    .workflow-progress .step.current { color: #0d6efd; font-weight: 600; }
+    .workflow-progress .sep { flex: 0 0 20px; height: 2px; background: #dee2e6; }
+
     /* Toggle button */
     #sidebarToggle {
       background: none;
@@ -157,9 +173,6 @@
       <a class="sidebar-link" href="{% url 'pracownicy:lista' %}" data-path="/pracownicy/" data-label="Lista pracowników">
         <i class="bi bi-people-fill"></i><span>Lista pracowników</span>
       </a>
-      <a class="sidebar-link" href="{% url 'pracownicy:macierz_procesowa' %}" data-path="/pracownicy/macierz-procesowa/" data-label="Macierz procesowa">
-        <i class="bi bi-grid-3x3-gap-fill text-info"></i><span>Macierz procesowa</span>
-      </a>
     </div>
 
     <!-- Plany dzienne -->
@@ -170,17 +183,11 @@
       </a>
     </div>
 
-    <!-- Import danych -->
+    <!-- Workflow dodawania danych -->
     <div class="sidebar-section">
-      <div class="sidebar-section-label">Import danych</div>
-      <a class="sidebar-link" href="{% url 'import_danych:import_plan_zmianowy' %}" data-path="/import/plan-zmianowy/" data-label="Import planu zmianowego">
-        <i class="bi bi-calendar-week-fill text-primary"></i><span>Import planu zmianowego</span>
-      </a>
-      <a class="sidebar-link" href="{% url 'import_danych:import_pracownicy' %}" data-path="/import/pracownicy/" data-label="Import listy pracowników">
-        <i class="bi bi-person-lines-fill text-success"></i><span>Import listy pracowników</span>
-      </a>
-      <a class="sidebar-link" href="{% url 'import_danych:import_pracownicy_apt' %}" data-path="/import/pracownicy-apt/" data-label="Import pracowników APT">
-        <i class="bi bi-person-badge-fill text-warning"></i><span>Import pracowników APT</span>
+      <div class="sidebar-section-label">Workflow</div>
+      <a class="sidebar-link" href="{% url 'import_danych:import_pracownicy' %}?workflow=1" data-label="Workflow dodawania danych">
+        <i class="bi bi-signpost-split-fill text-primary"></i><span>Workflow dodawania danych</span>
       </a>
     </div>
 

@@ -81,8 +81,8 @@ def edytuj(request, pk):
     return render(request, 'stanowiska/formularz.html', {'form': form, 'stanowisko': stanowisko, 'tryb': 'edycja'})
 
 
-# Usunięcie stanowiska — tylko przez POST (GET przekierowuje na edycję, nie usuwa)
-@wymaga_roli('admin')
+# Usunięcie stanowiska — dowolny zalogowany użytkownik; tylko przez POST (GET przekierowuje na edycję, nie usuwa)
+@login_required
 def usun(request, pk):
     stanowisko = get_object_or_404(Stanowisko, pk=pk)
     if request.method == 'POST':

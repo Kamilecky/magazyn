@@ -1,0 +1,23 @@
+{% if workflow %}
+<div class="workflow-progress">
+  <div class="step {% if krok > 1 %}done{% elif krok == 1 %}current{% endif %}">
+    <span class="step-num">{% if krok > 1 %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}</span>
+    <span class="d-none d-md-inline">Pracownicy etatowi</span>
+  </div>
+  <div class="sep"></div>
+  <div class="step {% if krok > 2 %}done{% elif krok == 2 %}current{% endif %}">
+    <span class="step-num">{% if krok > 2 %}<i class="bi bi-check-lg"></i>{% else %}2{% endif %}</span>
+    <span class="d-none d-md-inline">Pracownicy APT</span>
+  </div>
+  <div class="sep"></div>
+  <div class="step {% if krok > 3 %}done{% elif krok == 3 %}current{% endif %}">
+    <span class="step-num">{% if krok > 3 %}<i class="bi bi-check-lg"></i>{% else %}3{% endif %}</span>
+    <span class="d-none d-md-inline">Macierz kompetencji</span>
+  </div>
+  <div class="sep"></div>
+  <div class="step {% if krok == 4 %}current{% endif %}">
+    <span class="step-num">4</span>
+    <span class="d-none d-md-inline">Plan dzienny</span>
+  </div>
+</div>
+{% endif %}

@@ -8,13 +8,13 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 
-from apps.konta.decorators import wymaga_roli
 from .validators import waliduj_plik_importu
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Exists, F, OuterRef, Prefetch, Q
 from django.db.models.functions import Length
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from .models import (
     AbsencjaPracownika,
@@ -313,8 +313,8 @@ def kompetencje_pracownika(request, pk):
     })
 
 
-# Usuwa pojedynczego pracownika — tylko admin; POST-only (GET jest ignorowany)
-@wymaga_roli('admin')
+# Usuwa pojedynczego pracownika — dowolny zalogowany użytkownik; POST-only (GET jest ignorowany)
+@login_required
 def usun_pracownika(request, pk):
     if request.method == 'POST':
         p = get_object_or_404(Pracownik, pk=pk)
@@ -324,8 +324,8 @@ def usun_pracownika(request, pk):
     return redirect('pracownicy:lista')
 
 
-# Usuwa WSZYSTKICH pracowników z bazy — operacja destruktywna, tylko admin
-@wymaga_roli('admin')
+# Usuwa WSZYSTKICH pracowników z bazy — operacja destruktywna, dowolny zalogowany użytkownik
+@login_required
 def usun_wszystkich(request):
     if request.method == 'POST':
         ile = Pracownik.objects.count()
@@ -406,6 +406,7 @@ def macierz_procesowa(request):
         'stat_unmatched': total_czynnosci_pdf - total_matched,
         'stat_z_danymi': grupy_z_danymi,
         'stat_bez_def': grupy_bez_danych,
+        'workflow': request.GET.get('workflow') == '1',
     })
 
 
@@ -1417,8 +1418,10 @@ def import_plan_zmianowy(request):
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
             'konfig_zmian': KonfiguracjaZmian.pobierz(),
+            'workflow': request.GET.get('workflow') == '1',
         })
 
+    workflow = request.POST.get('workflow') == '1'
     action = request.POST.get('action', 'upload')
 
     # Akcja: zapisz konfigurację liter zmian (I=A/B/C, II=A/B/C, III=A/B/C)
@@ -1435,22 +1438,26 @@ def import_plan_zmianowy(request):
             messages.success(request, f'Konfiguracja zmian zapisana: I={z1}, II={z2}, III={z3}.')
         else:
             messages.error(request, 'Nieprawidłowa konfiguracja — każda litera (A/B/C) musi być użyta dokładnie raz.')
-        return redirect('import_danych:import_plan_zmianowy')
+        url = reverse('import_danych:import_plan_zmianowy')
+        return redirect(f'{url}?workflow=1' if workflow else url)
 
     # Akcja: potwierdź import (użytkownik kliknął "Importuj" po podglądzie)
     if action == 'confirm':
         tmp_uuid = request.POST.get('tmp_uuid', '')
         tmp_path = _tmp_dir() / f'{tmp_uuid}.json'
+        retry_url = reverse('import_danych:import_plan_zmianowy')
+        if workflow:
+            retry_url += '?workflow=1'
         # Plik tymczasowy może wygasnąć jeśli użytkownik odczekał zbyt długo
         if not tmp_path.exists():
             messages.error(request, 'Sesja importu wygasła — prześlij plik ponownie.')
-            return redirect('import_danych:import_plan_zmianowy')
+            return redirect(retry_url)
         try:
             data = json.loads(tmp_path.read_text(encoding='utf-8'))
             _zapisz_plan_dzienny(data, request.user)
         except Exception as exc:
             messages.error(request, f'Błąd zapisu do bazy danych: {exc}')
-            return redirect('import_danych:import_plan_zmianowy')
+            return redirect(retry_url)
         finally:
             # Zawsze usuń plik tymczasowy, nawet przy błędzie
             tmp_path.unlink(missing_ok=True)
@@ -1462,6 +1469,8 @@ def import_plan_zmianowy(request):
             f'{s["total_aktywnosci"]} aktywności, '
             f'{s["total_rekordow"]} rekordów godzinowych.',
         )
+        if workflow:
+            messages.success(request, 'Workflow dodawania danych zakończony.')
         return redirect('pracownicy:plany_lista')
 
     # Akcja: upload — parsuj plik i pokaż podgląd do potwierdzenia
@@ -1471,6 +1480,7 @@ def import_plan_zmianowy(request):
         messages.error(request, 'Nie wybrano pliku.')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'workflow': workflow,
         })
 
     from django.core.exceptions import ValidationError as _VE
@@ -1480,6 +1490,7 @@ def import_plan_zmianowy(request):
         messages.error(request, exc.message)
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'workflow': workflow,
         })
 
     try:
@@ -1488,12 +1499,14 @@ def import_plan_zmianowy(request):
         messages.error(request, f'Błąd parsowania pliku: {exc}')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'workflow': workflow,
         })
 
     if not wiersze:
         messages.error(request, 'Nie znaleziono danych aktywności w pliku. Sprawdź czy arkusz nosi nazwę „PLAN NEW".')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'workflow': workflow,
         })
 
     # Zlicz aktywności per dział do statystyk podglądu
@@ -1544,6 +1557,7 @@ def import_plan_zmianowy(request):
         'nazwa_pliku': plik.name,
         'data_planu': data_planu_raw,
         'plany_count': plany_count,
+        'workflow': workflow,
     })
 
 
@@ -1600,10 +1614,13 @@ def import_pracownicy(request):
     pracownicy_count = Pracownik.objects.count()
 
     if request.method == 'GET':
+        workflow = request.GET.get('workflow') == '1'
         return render(request, 'pracownicy/import_pracownicy.html', {
             'pracownicy_count': pracownicy_count,
+            'workflow': workflow,
         })
 
+    workflow = request.POST.get('workflow') == '1'
     action = request.POST.get('action', 'upload')
 
     # Akcja: potwierdź import — odczytaj dane z pliku tymczasowego i zapisz do DB
@@ -1627,6 +1644,8 @@ def import_pracownicy(request):
             messages.error(request, f'Błąd zapisu do bazy danych: {exc}')
         finally:
             tmp_path.unlink(missing_ok=True)
+        if workflow:
+            return redirect(reverse('import_danych:import_pracownicy_apt') + '?workflow=1')
         return redirect('pracownicy:lista')
 
     # Akcja: upload — parsuj pliki i pokaż podgląd
@@ -1637,6 +1656,7 @@ def import_pracownicy(request):
         messages.error(request, 'Wybierz co najmniej jeden plik.')
         return render(request, 'pracownicy/import_pracownicy.html', {
             'pracownicy_count': pracownicy_count,
+            'workflow': workflow,
         })
 
     # Słowniki wynikowe — scalane z obu plików (ten sam pracownik w obu)
@@ -1653,6 +1673,7 @@ def import_pracownicy(request):
             messages.error(request, exc.message)
             return render(request, 'pracownicy/import_pracownicy.html', {
                 'pracownicy_count': pracownicy_count,
+                'workflow': workflow,
             })
         try:
             p_list, k_dict, ostr = parsuj_kompetencje(plik_kompetencje)
@@ -1670,6 +1691,7 @@ def import_pracownicy(request):
             messages.error(request, f'Błąd parsowania pliku kompetencji: {exc}')
             return render(request, 'pracownicy/import_pracownicy.html', {
                 'pracownicy_count': pracownicy_count,
+                'workflow': workflow,
             })
 
     if plik_struktura:
@@ -1679,6 +1701,7 @@ def import_pracownicy(request):
             messages.error(request, exc.message)
             return render(request, 'pracownicy/import_pracownicy.html', {
                 'pracownicy_count': pracownicy_count,
+                'workflow': workflow,
             })
         try:
             p_list, a_list, ostr = parsuj_strukture(plik_struktura)
@@ -1692,12 +1715,14 @@ def import_pracownicy(request):
             messages.error(request, f'Błąd parsowania pliku struktury: {exc}')
             return render(request, 'pracownicy/import_pracownicy.html', {
                 'pracownicy_count': pracownicy_count,
+                'workflow': workflow,
             })
 
     if not pracownicy_dict:
         messages.error(request, 'Nie znaleziono pracowników w przesłanych plikach.')
         return render(request, 'pracownicy/import_pracownicy.html', {
             'pracownicy_count': pracownicy_count,
+            'workflow': workflow,
         })
 
     # Scal pracowników z ich kompetencjami w jeden słownik
@@ -1769,6 +1794,7 @@ def import_pracownicy(request):
         'plik_kompetencje_nazwa': plik_kompetencje.name if plik_kompetencje else None,
         'plik_struktura_nazwa': plik_struktura.name if plik_struktura else None,
         'pracownicy_count': pracownicy_count,
+        'workflow': workflow,
     })
 
 
@@ -1860,11 +1886,14 @@ def import_pracownicy_apt(request):
     # Aktualne mapowanie kolumn (1–14) → nazwy działów
     kolumny = {k.numer_kolumny: k.nazwa_dzialu for k in KolumnaAPT.objects.all()}
     apt_count = PracownikAPT.objects.count()
-    base_ctx = {'kolumny': kolumny, 'numery_kolumn': range(1, 15), 'apt_count': apt_count}
 
     if request.method == 'GET':
+        workflow = request.GET.get('workflow') == '1'
+        base_ctx = {'kolumny': kolumny, 'numery_kolumn': range(1, 15), 'apt_count': apt_count, 'workflow': workflow}
         return render(request, 'pracownicy/import_pracownicy_apt.html', base_ctx)
 
+    workflow = request.POST.get('workflow') == '1'
+    base_ctx = {'kolumny': kolumny, 'numery_kolumn': range(1, 15), 'apt_count': apt_count, 'workflow': workflow}
     action = request.POST.get('action', 'upload')
 
     # Akcja: zapisz mapowanie kolumn (admin przypisuje kolumny do działów)
@@ -1882,6 +1911,7 @@ def import_pracownicy_apt(request):
             'kolumny': kolumny,
             'numery_kolumn': range(1, 15),
             'apt_count': apt_count,
+            'workflow': workflow,
         })
 
     # Akcja: potwierdź import (synchronizacja APT: dodaj nowych, zaktualizuj istniejących, usuń usuniętych)
@@ -1905,6 +1935,8 @@ def import_pracownicy_apt(request):
             messages.error(request, f'Błąd zapisu: {exc}')
         finally:
             tmp_path.unlink(missing_ok=True)
+        if workflow:
+            return redirect(reverse('pracownicy:macierz_procesowa') + '?workflow=1')
         return redirect('import_danych:import_pracownicy_apt')
 
     # Akcja: upload — parsuj plik i pokaż podgląd pierwszych 20 pracowników

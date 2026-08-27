@@ -88,14 +88,23 @@
 {% endblock %}
 
 {% block content %}
+{% include 'pracownicy/_workflow_progress.html' with workflow=workflow krok=3 %}
+{% if workflow %}
+<div class="alert alert-primary d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span><i class="bi bi-signpost-split-fill me-2"></i>Krok 3 workflow — zweryfikuj pokrycie kompetencji, następnie przejdź dalej.</span>
+  <a href="{% url 'import_danych:import_plan_zmianowy' %}?workflow=1" class="btn btn-primary btn-sm">
+    Dalej: Plan dzienny <i class="bi bi-arrow-right ms-1"></i>
+  </a>
+</div>
+{% endif %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <h4 class="mb-0"><i class="bi bi-grid-3x3-gap-fill text-info me-2"></i>Macierz procesowa</h4>
   <div class="d-flex gap-2">
-    <a href="?tryb=ranking"
+    <a href="?tryb=ranking{% if workflow %}&workflow=1{% endif %}"
        class="btn btn-sm {% if tryb == 'ranking' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
       <i class="bi bi-trophy me-1"></i>Ranking pracowników
     </a>
-    <a href="?tryb=mapowanie"
+    <a href="?tryb=mapowanie{% if workflow %}&workflow=1{% endif %}"
        class="btn btn-sm {% if tryb == 'mapowanie' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
       <i class="bi bi-diagram-3 me-1"></i>Mapowanie AI ↔ DB
     </a>
