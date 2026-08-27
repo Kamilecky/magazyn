@@ -427,8 +427,8 @@ def plany_lista(request):
     return render(request, 'pracownicy/plany_lista.html', {'plany': plany})
 
 
-# Usuwa plan dzienny wraz z jego przydziałem — tylko admin; POST-only
-@wymaga_roli('admin')
+# Usuwa plan dzienny wraz z jego przydziałem — dowolny zalogowany użytkownik; POST-only
+@login_required
 def usun_plan(request, pk):
     if request.method == 'POST':
         plan = get_object_or_404(PlanDzienny, pk=pk)
