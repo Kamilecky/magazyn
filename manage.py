@@ -1,4 +1,13 @@
 #!/usr/bin/env python
+# ==============================================================================
+# DLA MANAGERA | Pilot do aplikacji
+# ------------------------------------------------------------------------------
+# Co robi: uruchamia polecenia administracyjne, np. „włącz serwer” (runserver),
+# „zaktualizuj strukturę bazy” (migrate), „uruchom testy” (test).
+# To standardowy plik Django. Nie ma w nim logiki biznesowej.
+# Oprowadzanie po kodzie zacznij od pliku config/urls.py.
+# ==============================================================================
+
 """Django's command-line utility for administrative tasks."""
 import os
 import sys

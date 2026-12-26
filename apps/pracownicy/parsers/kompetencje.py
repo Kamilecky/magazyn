@@ -1,3 +1,12 @@
+# ==============================================================================
+# DLA MANAGERA | Czytanie Excela: umiejętności pracowników
+# ------------------------------------------------------------------------------
+# Co robi: czyta tabelę, w której wiersz to pracownik, kolumna to czynność, a komórka
+# to ocena od 0 do 50.
+# Zależność od układu pliku: pierwsze 14 kolumn to dane osobowe, dalej są oceny.
+# Zmiana tego układu w Excelu wymaga zmiany w kodzie.
+# ==============================================================================
+
 """
 Parser dla KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx.
 

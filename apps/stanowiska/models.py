@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Katalog stanowisk: dane
+# ------------------------------------------------------------------------------
+# Co robi: opisuje stanowisko magazynowe (wymagany wysiłek, dźwiganie, liczba miejsc).
+# Warto wiedzieć: algorytm przydziału nie korzysta z tego katalogu. Pracuje na
+# czynnościach z planu Excel (model Aktywnosc w apps/pracownicy/models.py).
+# ==============================================================================
+
 from django.db import models
 
 # Skala ocen 1–5 używana dla fizycznych parametrów stanowiska
@@ -55,6 +63,8 @@ class Stanowisko(models.Model):
     def __str__(self):
         return self.nazwa
 
+    # ZNANE OGRANICZENIE: ta metoda odwołuje się do usuniętej tabeli przydziałów, więc jej
+    # wywołanie zakończy się błędem. Obecnie nic w aplikacji jej nie używa.
     # Zlicza aktywne przydziały do tego stanowiska (używane w widokach do paska obsady)
     def aktualna_obsada(self):
         return self.przydzia_set.filter(aktywny=True).count()

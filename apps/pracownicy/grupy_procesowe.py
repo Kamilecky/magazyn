@@ -1,3 +1,13 @@
+# ==============================================================================
+# DLA MANAGERA | Słownik: 57 grup podobnych prac
+# ------------------------------------------------------------------------------
+# Co robi: to dane, a nie logika. Każda grupa łączy czynności wymagające podobnych
+# umiejętności. Dzięki temu ocena z jednej czynności pomaga dobrać osobę do podobnej.
+# Jak czytać: "nr" to numer grupy, "nazwa" to jej nazwa, "czynnosci" to lista prac.
+# Uwaga: nazwy czynności muszą brzmieć dokładnie tak jak w bazie danych.
+# Nowe grupy dopisuje się ręcznie, a zmiana wymaga wdrożenia nowej wersji aplikacji.
+# ==============================================================================
+
 """
 Mapowanie grup procesowych z Macierzy Kompetencji (PDF) na nazwy aktywności w bazie.
 Źródło: Macierz_Kompetencji.xlsx — 57 grup procesowych, 158 czynności.

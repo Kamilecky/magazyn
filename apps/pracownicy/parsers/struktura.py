@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Czytanie Excela: struktura zatrudnienia i nieobecności
+# ------------------------------------------------------------------------------
+# Co robi: czyta, kto pracuje w którym dziale i na której zmianie oraz kiedy jest nieobecny.
+# Kolumny rozpoznaje po nagłówkach, więc ich kolejność może się zmienić. Stałe muszą
+# pozostać nazwy arkuszy i to, że nagłówki są w 6. wierszu.
+# ==============================================================================
+
 """
 Parser dla Struktura___Grafik___Absencje_NEW.xlsx.
 

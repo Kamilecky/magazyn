@@ -153,9 +153,9 @@ Three Bootstrap 5 modal triggers all share `#aktModal`:
 
 | Trigger class | Data attribute | Shows |
 |---|---|---|
-| `.akt-modal-trigger` | `data-akt-nazwa` | Process groups + czynnosci (green=in DB) + scored workers |
+| `.akt-modal-trigger` | `data-akt-klucz` (`"<zmiana>-<akt_pk>"`) | Process groups + czynnosci (green=in DB) + scored workers |
 | `.dzial-modal-trigger` | `data-dzial-nazwa` | All process groups for that dept, aggregated across its activities |
-| `.prac-modal-trigger` | `data-prac-pk` | Worker's top 4 competencies + process group rankings |
+| `.prac-modal-trigger` | `data-prac-pk` (`"etat-<pk>"` / `"apt-<pk>"`) | Worker's top 4 competencies + process group rankings |
 
 JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via `|safe` in `{% block extra_js %}`).
 

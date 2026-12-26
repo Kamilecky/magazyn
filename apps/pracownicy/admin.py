@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Dane w panelu administratora
+# ------------------------------------------------------------------------------
+# Co robi: ustala, jakie kolumny, filtry i wyszukiwanie mają tabele w panelu /admin/.
+# To podgląd techniczny dla administratora, a nie ekran do codziennej pracy.
+# ==============================================================================
+
 from django.contrib import admin
 from .models import (
     Aktywnosc, PlanDzienny, ZapotrzebowanieGodzinowe,

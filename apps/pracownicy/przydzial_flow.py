@@ -1,3 +1,30 @@
+# ==============================================================================
+# DLA MANAGERA | PRZYSTANEK 6 z 9: zasady i matematyka przydziału
+# ------------------------------------------------------------------------------
+# Co robi: odpowiada na pytanie „kogo postawić przy jakiej pracy, żeby obsadzić
+# jak najwięcej miejsc i jak najlepiej wykorzystać umiejętności".
+#
+# Trzy zasady, zawsze w tej kolejności:
+#     P1. Zmiana       osoba z brygady A nie trafi na zmianę brygady B (zakaz).
+#     P2. Dział        wolimy osobę z właściwego działu. Inny dział jest możliwy, ale
+#                      „kosztuje” 10 000 punktów, więc wybieramy go w ostateczności.
+#     P3. Kompetencje  wśród pozostałych wygrywa lepsza ocena (różnica 0-10 punktów).
+#
+# Prosty przykład: na jedno miejsce w dziale Outbound są dwie osoby:
+#     Anna, dział Outbound, ocena 20/50   koszt = 10 - 4 = 6
+#     Piotr, dział Zwroty, ocena 50/50    koszt = 10 - 10 + 10 000 = 10 000
+# Wygrywa Anna, bo dział jest ważniejszy niż ocena.
+#
+# Dlaczego gotowa biblioteka (NetworkX): to znany problem matematyczny („przepływ
+# o minimalnym koszcie"). Biblioteka patrzy na wszystkich naraz, a nie po kolei,
+# więc nie zabiera komuś jedynego możliwego miejsca przez kolejność na liście.
+#
+# Czy jest tu sztuczna inteligencja: nie. Koszt każdego dopasowania wynika z jawnych
+# reguł, więc da się go wyjaśnić.
+#
+# Poniżej znajduje się opis techniczny dla programisty.
+# ==============================================================================
+
 """Silnik przydziału pracowników do aktywności planu — NetworkX min-cost flow.
 
 Hierarchia priorytetów jest leksykograficzna, nie ważona:
@@ -25,11 +52,14 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 # Wartości domyślne — nadpisywalne przez ustawienia Django (patrz config/settings.py)
+# Dlaczego 10 000 i 10: kara za dział ma być tak duża, żeby żadna ocena jej nie wyrównała.
 PENALTY_DZIAL_DOMYSLNY = 10_000
 KOSZT_MAX_KOMPETENCJI_DOMYSLNY = 10
 BRAK_KOMPETENCJI_PENALTY_DOMYSLNY = 1
 
 # Progi fuzzy-matchingu działów (difflib) — stałe modułowe, nie ustawienia Django
+# Podobieństwo nazw to liczba od 0 (zupełnie inne) do 1 (identyczne).
+# Od 0.85 uznajemy, że to ten sam dział. Od 0.70 do 0.85 prosimy człowieka o sprawdzenie.
 FUZZY_PROG_AKCEPTACJI = 0.85
 FUZZY_PROG_OSTRZEZENIA = 0.70
 
@@ -45,6 +75,8 @@ def _ustawienie(nazwa: str, domyslna: int) -> int:
 
 # ── P1 — twardy filtr zgodności zmiany ────────────────────────────────────────
 
+# Zasada nr 1. Przykład: osoba z grupą „A-1” pasuje tylko do zmiany, na której
+# pracuje brygada A.
 def pasuje_zmiana(pracownik, litera_zmiany: str) -> bool:
     """P1: czy pracownik etatowy należy do zmiany `litera_zmiany` (np. 'A').
 
@@ -68,6 +100,8 @@ def apt_pasuje_zmiana(pracownik_apt, litera_zmiany: str) -> bool:
 
 # ── P2 — fuzzy dopasowanie działu ─────────────────────────────────────────────
 
+# Zasada nr 2. Porównuje nazwy działów i toleruje drobne literówki.
+# Przykład: „Outbonud” i „Outbound” zostaną uznane za ten sam dział.
 def dzialy_fuzzy_match(dzial_p: str, dzial_a: str) -> tuple[bool, float, str]:
     """Dopasowanie działu pracownika do działu/nagłówka kolumny aktywności.
 
@@ -101,6 +135,8 @@ def dzialy_fuzzy_match(dzial_p: str, dzial_a: str) -> tuple[bool, float, str]:
     return False, ratio, 'none'            # wyraźnie różne działy, brak ostrzeżenia (zbyt daleko by to była literówka)
 
 
+# „Crosswalk” to tabelka „dział pracownika / dział czynności: pasuje czy nie”.
+# Liczymy ją raz na początku, żeby nie porównywać tych samych nazw wielokrotnie.
 def buduj_crosswalk_dzialow(pary: set[tuple[str, str]]) -> tuple[dict, list[str]]:
     """Buduje słownik dopasowań działów RAZ na cały przebieg przydziału (nie per para
     pracownik-aktywność w pętli). `pary` = zbiór (dzial_pracownika, dzial_aktywnosci)
@@ -141,6 +177,8 @@ class KosztDopasowania(NamedTuple):
     brak_danych: bool
 
 
+# Wystawia „cenę” za postawienie osoby przy danej pracy. Im niższa, tym lepsze dopasowanie.
+# To punkty używane do porównań, a nie pieniądze.
 def koszt_dopasowania(
     dzial_p: str,
     dzial_a: str,
@@ -208,6 +246,10 @@ def koszt_dopasowania(
 
 # ── Graf przepływu i rozwiązanie ──────────────────────────────────────────────
 
+# Tu zapada decyzja, kto gdzie pracuje. Wyobraź sobie rury z wodą:
+#     START -> pracownicy -> czynności -> KONIEC
+# Każdy pracownik przepuszcza 1 jednostkę (jest tylko w jednym miejscu), a czynność tyle,
+# ilu ludzi potrzebuje. Program szuka największego przepływu przy najniższym koszcie.
 def rozwiaz_zmiane(
     pracownicy_spec: list[dict],
     aktywnosci_spec: list[dict],

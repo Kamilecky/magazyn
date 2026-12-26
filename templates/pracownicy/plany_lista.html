@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{# DLA MANAGERA: Lista wgranych planów. Stąd uruchamia się przydział i przechodzi do wyników. Dane przygotowuje views/crud.py. #}
 {% block title %}Plany dzienne{% endblock %}
 
 {% block content %}
@@ -57,6 +58,10 @@
         <div class="d-flex gap-2">
           <a href="{% url 'pracownicy:wyniki_przydzialu' plan.pk %}" class="btn btn-success btn-sm flex-grow-1">
             <i class="bi bi-table me-1"></i>Wyniki przydziału
+          </a>
+          <a href="{% url 'pracownicy:eksport_przydzialu_xlsx' plan.pk %}" class="btn btn-outline-success btn-sm"
+             title="Pobierz wynik przydziału jako plik Excel">
+            <i class="bi bi-file-earmark-excel"></i>
           </a>
           <form method="post" action="{% url 'pracownicy:przydziel_plan' plan.pk %}" class="m-0">
             {% csrf_token %}

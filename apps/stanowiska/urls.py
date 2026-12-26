@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Adresy katalogu stanowisk
+# ------------------------------------------------------------------------------
+# Adresy z tego pliku zaczynają się od /stanowiska/ (początek nadaje config/urls.py).
+# Zapis <int:pk> oznacza numer rekordu, np. /stanowiska/5/ to stanowisko nr 5.
+# ==============================================================================
+
 from django.urls import path
 from . import views
 

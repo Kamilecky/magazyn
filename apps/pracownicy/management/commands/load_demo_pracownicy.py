@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Dane pokazowe (polecenie nieaktualne)
+# ------------------------------------------------------------------------------
+# Co miało robić: wczytać kilkunastu wymyślonych pracowników do prezentacji.
+# ZNANE OGRANICZENIE: używa pól „stanowiska” i „zrodlo”, których nie ma już w modelu
+# Pracownik, więc uruchomienie kończy się błędem. Wymaga aktualizacji.
+# ==============================================================================
+
 from django.core.management.base import BaseCommand
 from apps.pracownicy.models import Pracownik
 

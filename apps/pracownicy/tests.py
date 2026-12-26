@@ -1,3 +1,14 @@
+# ==============================================================================
+# DLA MANAGERA | PRZYSTANEK 9 z 9: skąd wiemy, że przydział działa
+# ------------------------------------------------------------------------------
+# Co robi: automatycznie sprawdza zasady przydziału na małych, wymyślonych przykładach.
+# Po co: po każdej zmianie w kodzie jednym poleceniem widać, czy coś się nie zepsuło:
+#     python manage.py test
+# Jak czytać: nazwa testu opisuje regułę, a linie self.assert... mówią, jaki wynik jest
+# poprawny. Testy działają na osobnej, tymczasowej bazie, nie na prawdziwych danych.
+# Zakres: testy obejmują przydział i uprawnienia, a nie obejmują importu z Excela.
+# ==============================================================================
+
 from django.test import TestCase
 
 from .models import (
@@ -7,6 +18,7 @@ from .models import (
     PlanDzienny,
     Pracownik,
     PracownikAPT,
+    PrzydzialDzienny,
     ZapotrzebowanieGodzinowe,
 )
 from .przydzial_flow import (
@@ -209,6 +221,27 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertEqual(przydzieleni[0]['pk'], etat.pk)
         self.assertFalse(przydzieleni[0]['apt'])
 
+    def test_apt_bez_miejsca_wypelnia_luke_na_innej_zmianie(self):
+        for i in range(3):
+            PracownikAPT.objects.create(
+                imie=f'Apt{i}', nazwisko=f'Agencyjny{i}', nazwa_agencji='X', grupa='A-1',
+            )
+        self._zapotrzebowanie(self.akt, zmiana=1, liczba_osob=1)
+        self._zapotrzebowanie(self.akt, zmiana=2, liczba_osob=1)
+
+        dane = _wykonaj_przydzial(self.plan)
+        klucz = str(self.akt.pk)
+        self.assertEqual(len(dane['1'][klucz]['pracownicy']), 1)
+        self.assertEqual(len(dane['2'][klucz]['pracownicy']), 1)
+        # Trzecia osoba zostaje bez miejsca, a każda widnieje dokładnie raz
+        fillers = dane['1']['__fillers__']
+        self.assertEqual(len(fillers['pracownicy']), 1)
+        self.assertEqual(fillers['wymagana'], 1)
+        self.assertEqual(sum(fillers['powody'].values()), 1)
+        pks = [w['pk'] for z in dane.values() for a in z.values() for w in a['pracownicy']]
+        self.assertEqual(len(pks), 3)
+        self.assertEqual(len(set(pks)), 3)
+
     def test_shift_d_smoke(self):
         akt_prasa = Aktywnosc.objects.create(nazwa='Prasa KDR', dzial='Prasa')
         pracownik_d = Pracownik.objects.create(
@@ -277,3 +310,133 @@ class PrzydzialShiftComplianceTestCase(TestCase):
                         pasuje_zmiana(pracownik, litera),
                         f"{pracownik} przydzielony do zmiany {litera}, do której nie pasuje",
                     )
+
+
+# ── Eksport wyniku przydziału do Excela ───────────────────────────────────────
+
+class EksportPrzydzialuExcelTestCase(TestCase):
+    """Eksport `PrzydzialDzienny.dane` → .xlsx: arkusze, wiersze i widok pobierania."""
+
+    DANE = {
+        '1': {
+            '10': {'nazwa': 'Kompletacja', 'dzial': 'FF', 'wymagana': 2, 'godziny': {},
+                   'pracownicy': [
+                       {'pk': 1, 'imie': 'Jan', 'nazwisko': 'Nowak', 'zmiana_grupa': 'A',
+                        'wynik': 7.5, 'apt': False, 'dzial_ok': True, 'fuzzy_score': 1.0,
+                        'kompetencja_uzyta': 7.5},
+                   ]},
+            '__fillers__': {'nazwa': '(bez przypisanej aktywności)', 'dzial': '', 'wymagana': 1,
+                            'pracownicy': [
+                                {'pk': 2, 'imie': 'Ewa', 'nazwisko': 'Kowal', 'zmiana_grupa': 'A',
+                                 'nieobecny': True, 'powod': 'nieobecny', 'apt': False},
+                            ]},
+        },
+        '__ostrzezenia_dzialow__': ['Dział X vs Y: podobieństwo 0.75'],
+    }
+
+    def test_skoroszyt_zawiera_arkusze_i_wiersze(self):
+        from types import SimpleNamespace
+
+        from .eksport_excel import buduj_skoroszyt
+        plan = SimpleNamespace(nazwa_pliku='plan.xlsx', data_planu=None)
+        wb = buduj_skoroszyt(plan, self.DANE, {1: 'A'})
+        self.assertEqual(wb.sheetnames,
+                         ['Podsumowanie', 'Przydział', 'Obsadzenie', 'Nieprzydzieleni', 'Ostrzeżenia'])
+        self.assertEqual(wb['Przydział']['D2'].value, 'Nowak')
+        self.assertEqual(wb['Obsadzenie']['G2'].value, 1)  # brak 1 osoby
+        self.assertEqual(wb['Obsadzenie']['H2'].value, 'Niepełna')
+        self.assertEqual(wb['Nieprzydzieleni']['G2'].value, 'Nieobecny')
+        self.assertEqual(wb['Podsumowanie']['A8'].value, 'Zmiana I (6–13) [A]')
+
+    def test_skala_kompetencji_w_excelu_to_0_50(self):
+        from types import SimpleNamespace
+
+        from .eksport_excel import buduj_skoroszyt
+        plan = SimpleNamespace(nazwa_pliku='plan.xlsx', data_planu=None)
+        ws = buduj_skoroszyt(plan, self.DANE, {1: 'A'})['Przydział']
+        self.assertEqual(ws['H1'].value, 'Kompetencja (0–50)')
+        skala = [r.colorScale for z in ws.conditional_formatting for r in z.rules][0]
+        self.assertEqual([c.val for c in skala.cfvo], [0, 25, 50])
+
+    def test_strona_wynikow_pokazuje_ostrzezenia_dzialow(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        self.client.force_login(get_user_model().objects.create_user(username='w', password='x'))
+        plan = PlanDzienny.objects.create(nazwa_pliku='plan.xlsx')
+        PrzydzialDzienny.objects.create(plan=plan, dane=self.DANE)
+        resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
+        self.assertContains(resp, 'Dział X vs Y: podobieństwo 0.75')
+
+    def test_okienko_nie_myli_etatowego_z_apt_o_tym_samym_numerze(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        etat = Pracownik.objects.create(pk=7, imie='Jan', nazwisko='Etatowy')
+        PracownikAPT.objects.create(pk=7, imie='Ola', nazwisko='Agencyjna', nazwa_agencji='X')
+        akt = Aktywnosc.objects.create(nazwa='RETAIL Przyjęcia kwarantanna', dzial='Inbound')
+        KompetencjaPracownika.objects.create(pracownik=etat, aktywnosc=akt, wynik=40)
+
+        def wpis(imie, nazwisko, apt):
+            return {'pk': 7, 'imie': imie, 'nazwisko': nazwisko, 'zmiana_grupa': 'A',
+                    'wynik': 30.0, 'apt': apt}
+        plan = PlanDzienny.objects.create(nazwa_pliku='plan.xlsx')
+        PrzydzialDzienny.objects.create(plan=plan, dane={'1': {str(akt.pk): {
+            'nazwa': akt.nazwa, 'dzial': akt.dzial, 'wymagana': 2, 'godziny': {},
+            'pracownicy': [wpis('Jan', 'Etatowy', False), wpis('Ola', 'Agencyjna', True)],
+        }}})
+        self.client.force_login(get_user_model().objects.create_user(username='m', password='x'))
+        resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
+
+        # Przyciski na stronie wskazują te same klucze, które są w danych okienka
+        self.assertContains(resp, 'data-prac-pk="etat-7"')
+        self.assertContains(resp, 'data-prac-pk="apt-7"')
+        dane = resp.context['worker_data']
+        self.assertEqual(dane['etat-7']['nazwisko'], 'Etatowy')
+        self.assertEqual(len(dane['etat-7']['top_komp']), 1)
+        self.assertEqual(len(dane['etat-7']['group_rankings']), 1)
+        # Agencyjna nie może odziedziczyć kompetencji ani rankingu etatowego
+        self.assertEqual(dane['apt-7']['nazwisko'], 'Agencyjna')
+        self.assertEqual(dane['apt-7']['top_komp'], [])
+        self.assertEqual(dane['apt-7']['group_rankings'], [])
+        w_czynnosci = {w['nazwisko']: w['top_komp']
+                       for w in resp.context['modal_data'][f'1-{akt.pk}']['workers']}
+        self.assertEqual(len(w_czynnosci['Etatowy']), 1)
+        self.assertEqual(w_czynnosci['Agencyjna'], [])
+
+    def test_okienko_czynnosci_pokazuje_osoby_z_kliknietej_zmiany_i_dzialu(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        def akt(dzial, pk, nazwisko):
+            return {'nazwa': 'Pakowanie', 'dzial': dzial, 'wymagana': 1, 'godziny': {},
+                    'pracownicy': [{'pk': pk, 'imie': 'Jan', 'nazwisko': nazwisko,
+                                    'zmiana_grupa': '', 'wynik': 30.0, 'apt': False}]}
+        plan = PlanDzienny.objects.create(nazwa_pliku='plan.xlsx')
+        PrzydzialDzienny.objects.create(plan=plan, dane={
+            '1': {'10': akt('OB', 1, 'PierwszaOB'), '11': akt('FF', 2, 'PierwszaFF')},
+            '2': {'10': akt('OB', 3, 'DrugaOB')},
+        })
+        self.client.force_login(get_user_model().objects.create_user(username='c', password='x'))
+        resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
+
+        oczekiwane = {'1-10': 'PierwszaOB', '1-11': 'PierwszaFF', '2-10': 'DrugaOB'}
+        for klucz, nazwisko in oczekiwane.items():
+            self.assertContains(resp, f'data-akt-klucz="{klucz}"')
+            okienko = resp.context['modal_data'][klucz]
+            self.assertEqual([w['nazwisko'] for w in okienko['workers']], [nazwisko])
+        self.assertEqual(resp.context['modal_data']['2-10']['zmiana'], 'Zmiana II (14–21)')
+
+    def test_widok_zwraca_plik_xlsx(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_user(username='t', password='x')
+        self.client.force_login(user)
+        plan = PlanDzienny.objects.create(nazwa_pliku='Plan ŁÓDŹ 01.xlsx')
+        PrzydzialDzienny.objects.create(plan=plan, dane=self.DANE)
+        resp = self.client.get(reverse('pracownicy:eksport_przydzialu_xlsx', args=[plan.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('spreadsheetml', resp['Content-Type'])
+        self.assertIn('przydzial_Plan_D_01.xlsx', resp['Content-Disposition'])
+        self.assertTrue(resp.content.startswith(b'PK'))  # zip = poprawny .xlsx

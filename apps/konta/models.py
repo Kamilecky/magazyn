@@ -1,3 +1,12 @@
+# ==============================================================================
+# DLA MANAGERA | Role użytkowników
+# ------------------------------------------------------------------------------
+# Co robi: do zwykłego konta Django (login, hasło) dopisuje rolę: administrator, HR
+# albo kierownik. Rola decyduje, co wolno zrobić. Sprawdza to plik decorators.py.
+# Haseł nie obsługujemy sami, robi to Django i przechowuje je w postaci zaszyfrowanego
+# skrótu, a nie zwykłego tekstu.
+# ==============================================================================
+
 from django.db import models
 from django.contrib.auth.models import User
 

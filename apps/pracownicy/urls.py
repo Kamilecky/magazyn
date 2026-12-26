@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Adresy głównego modułu
+# ------------------------------------------------------------------------------
+# Adresy z tego pliku zaczynają się od /pracownicy/ (początek nadaje config/urls.py).
+# Przykład: przydziel_plan uruchamia algorytm, wyniki_przydzialu pokazuje jego wynik.
+# ==============================================================================
+
 from django.urls import path
 from . import views
 
@@ -13,5 +20,6 @@ urlpatterns = [
     path('<int:pk>/kompetencje/', views.kompetencje_pracownika, name='kompetencje_pracownika'),
     path('plany/<int:pk>/przydziel/', views.przydziel_plan, name='przydziel_plan'),
     path('plany/<int:pk>/wyniki/', views.wyniki_przydzialu, name='wyniki_przydzialu'),
+    path('plany/<int:pk>/wyniki/excel/', views.eksport_przydzialu_xlsx, name='eksport_przydzialu_xlsx'),
     path('macierz-procesowa/', views.macierz_procesowa, name='macierz_procesowa'),
 ]

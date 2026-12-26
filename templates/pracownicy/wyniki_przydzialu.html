@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{# DLA MANAGERA: Najważniejszy ekran: wynik przydziału w podziale na zmiany i działy. Plik tylko wyświetla dane, liczy je views/przydzial.py. #}
 {% load pracownicy_extras %}
 {% block title %}Wyniki przydziału — {{ plan.nazwa_pliku }}{% endblock %}
 
@@ -12,6 +13,9 @@
     </div>
   </div>
   <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'pracownicy:eksport_przydzialu_xlsx' plan.pk %}" class="btn btn-success btn-sm">
+      <i class="bi bi-file-earmark-excel me-1"></i>Pobierz Excel
+    </a>
     <form method="post" action="{% url 'pracownicy:przydziel_plan' plan.pk %}" class="m-0">
       {% csrf_token %}
       <button type="submit" class="btn btn-outline-secondary btn-sm"
@@ -31,6 +35,16 @@
     {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
   {% endfor %}
+{% endif %}
+
+<!-- Ostrzeżenia: podobne nazwy działów do ręcznego sprawdzenia -->
+{% if ostrzezenia_dzialow %}
+<details class="alert alert-warning">
+  <summary>Nazwy działów do sprawdzenia: {{ ostrzezenia_dzialow|length }}</summary>
+  <ul class="small mb-0 mt-2">
+    {% for o in ostrzezenia_dzialow %}<li>{{ o }}</li>{% endfor %}
+  </ul>
+</details>
 {% endif %}
 
 <!-- Podsumowanie zbiorcze -->
@@ -189,7 +203,7 @@
             {% endif %}
             {% endwith %}
             <button type="button" class="btn btn-link p-0 fw-semibold text-body text-start lh-sm akt-modal-trigger"
-                    data-akt-nazwa="{{ akt.nazwa }}" style="font-size:inherit;text-decoration:none">
+                    data-akt-nazwa="{{ akt.nazwa }}" data-akt-klucz="{{ akt.modal_klucz }}" style="font-size:inherit;text-decoration:none">
               {{ akt.nazwa }}<i class="bi bi-box-arrow-up-right ms-1 text-muted" style="font-size:.65rem"></i>
             </button>
             {% if not akt.kompletny %}
@@ -253,7 +267,7 @@
                         {% elif prac.apt %}border-warning text-dark
                         {% else %}border-primary{% endif %} prac-modal-trigger"
                  style="font-size:.8rem;cursor:pointer{% if prac.nieobecny %};background-color:#fee2e2{% elif prac.apt %};background-color:#fefce8{% endif %}"
-                 data-prac-pk="{{ prac.pk }}"
+                 data-prac-pk="{% if prac.apt %}apt{% else %}etat{% endif %}-{{ prac.pk }}"
                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.zmiana_grupa %} · {{ prac.zmiana_grupa }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% endif %}{% if prac.apt %} · APT{% endif %}">
               <span>{{ prac.imie|first }}. {{ prac.nazwisko }}{% if prac.nieobecny %} <i class="bi bi-x-circle-fill" style="font-size:.75rem"></i>{% endif %}</span>
               {% if prac.zmiana_grupa %}
@@ -380,7 +394,7 @@ document.querySelectorAll('.akt-modal-trigger').forEach(btn => {
   btn.addEventListener('click', function(e) {
     e.stopPropagation();
     const nazwa  = this.dataset.aktNazwa;
-    const d      = MODAL_DATA[nazwa] || {};
+    const d      = MODAL_DATA[this.dataset.aktKlucz] || {};
     const groups = d.groups || [];
     const workers = d.workers || [];
 
@@ -415,9 +429,7 @@ document.querySelectorAll('.akt-modal-trigger').forEach(btn => {
       body += _sec('trophy text-success', 'Przydzieleni pracownicy z oceną procesową',
         '<span class="text-muted small fst-italic">Brak pracowników z oceną.</span>');
     }
-    const subtitle = groups.length
-      ? groups.map(g => `Grupa #${g.nr}`).join(', ')
-      : '';
+    const subtitle = [d.zmiana, ...groups.map(g => `Grupa #${g.nr}`)].filter(Boolean).join(', ');
     _showModal(nazwa, subtitle, body);
   });
 });

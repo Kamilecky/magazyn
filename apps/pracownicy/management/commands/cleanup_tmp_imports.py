@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Sprzątanie plików tymczasowych
+# ------------------------------------------------------------------------------
+# Co robi: usuwa podglądy importów, których nikt nie zatwierdził.
+# Po co: te pliki zawierają dane osobowe, więc nie powinny leżeć na dysku bez potrzeby.
+# Polecenie nie uruchamia się samo. Na serwerze trzeba je dodać do harmonogramu zadań.
+# ==============================================================================
+
 import time
 from pathlib import Path
 

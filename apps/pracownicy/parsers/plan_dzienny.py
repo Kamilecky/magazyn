@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Czytanie Excela: plan pracy
+# ------------------------------------------------------------------------------
+# Co robi: czyta plan dnia i zwraca listę „czynność, dział, ile osób o każdej godzinie”.
+# Zależność od układu pliku: program szuka danych w ustalonych kolumnach. Jeśli ktoś
+# przesunie kolumny w Excelu, trzeba poprawić stałe COL_... poniżej.
+# ==============================================================================
+
 """
 Parser dla Plan_dzienny_NEW.xlsx.
 

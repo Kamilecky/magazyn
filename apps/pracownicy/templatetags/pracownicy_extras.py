@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Dodatki do szablonów HTML
+# ------------------------------------------------------------------------------
+# Co robi: dodaje dwie małe funkcje, których można użyć w plikach HTML: pobranie wartości
+# ze słownika oraz zamianę listy kompetencji na format czytelny dla przeglądarki (JSON).
+# ==============================================================================
+
 import json
 from django import template
 

@@ -1,3 +1,9 @@
+# ==============================================================================
+# DLA MANAGERA | Wspólne notatki: dane
+# ------------------------------------------------------------------------------
+# Co robi: opisuje jedną notatkę (treść, autor, data). Notatki widzą wszyscy zalogowani.
+# ==============================================================================
+
 from django.db import models
 from django.contrib.auth.models import User
 

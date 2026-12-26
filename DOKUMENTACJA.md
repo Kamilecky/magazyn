@@ -854,9 +854,9 @@ Tryby (`?tryb=`):
 
 | Trigger | Data | Zawartość modalu |
 |---|---|---|
-| `.akt-modal-trigger` | `data-akt-nazwa` | Grupy procesowe + czynności + pracownicy z oceną |
+| `.akt-modal-trigger` | `data-akt-klucz` (`"<zmiana>-<akt_pk>"`) | Grupy procesowe + czynności + pracownicy z oceną |
 | `.dzial-modal-trigger` | `data-dzial-nazwa` | Wszystkie grupy procesowe działu |
-| `.prac-modal-trigger` | `data-prac-pk` | Top 4 kompetencje + ranking grup procesowych |
+| `.prac-modal-trigger` | `data-prac-pk` (`"etat-<pk>"` / `"apt-<pk>"`) | Top 4 kompetencje + ranking grup procesowych |
 
 Dane JSON osadzone w szablonie przez filtr `json_script` (bezpieczny — escapeuje `<`, `>`, `&`):
 

@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Czytanie Excela: pracownicy agencyjni
+# ------------------------------------------------------------------------------
+# Co robi: czyta listę pracowników agencji (APT) i ich oceny w maksymalnie 14 kolumnach.
+# Co oznacza kolumna 1-14, ustala użytkownik na ekranie importu APT.
+# Zależność od układu pliku: kolumny mają stałe pozycje.
+# ==============================================================================
+
 """
 Parser dla PracownicyAPT_list_ver_02_NEW.xlsx.
 

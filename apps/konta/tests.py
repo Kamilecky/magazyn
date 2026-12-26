@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Testy uprawnień
+# ------------------------------------------------------------------------------
+# Co robi: automatycznie sprawdza, że HR i kierownik nie usuną pracowników ani planów,
+# a administrator może to zrobić.
+# Jak czytać: 403 to odpowiedź „brak uprawnień”, 302 to „przekieruj” (np. na logowanie).
+# ==============================================================================
+
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse

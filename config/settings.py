@@ -1,3 +1,12 @@
+# ==============================================================================
+# DLA MANAGERA | Ustawienia aplikacji
+# ------------------------------------------------------------------------------
+# Co robi: zbiera w jednym miejscu konfigurację, m.in. bazę danych, bezpieczeństwo
+# i parametry algorytmu przydziału.
+# Ważne: tajny klucz nie jest wpisany w kod. Wczytujemy go z pliku .env, który jest
+# osobny dla każdego środowiska (komputer programisty, serwer).
+# ==============================================================================
+
 from pathlib import Path
 import environ
 
@@ -10,6 +19,8 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+# Lista modułów. Nazwy „django...” są gotowe, „apps....” to nasz kod, a „axes” blokuje
+# zgadywanie haseł.
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -25,6 +36,7 @@ INSTALLED_APPS = [
     'apps.notatki',
 ]
 
+# Każde wejście na stronę przechodzi kolejno przez te „filtry”, np. kontrolę sesji i logowania.
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -68,10 +80,13 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
+# Baza danych. Domyślnie jest to jeden plik (SQLite), wygodny dla programisty.
+# Inną bazę, np. PostgreSQL, wskazuje się w .env (DATABASE_URL) bez zmiany kodu.
 DATABASES = {
     'default': env.db('DATABASE_URL', default=f'sqlite:///{BASE_DIR / "db.sqlite3"}'),
 }
 
+# Wymagania wobec haseł: m.in. minimalna długość i odrzucanie haseł popularnych.
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -95,13 +110,18 @@ LOGIN_URL = '/konta/login/'
 LOGIN_REDIRECT_URL = '/konta/dashboard/'
 LOGOUT_REDIRECT_URL = '/konta/login/'
 
+# Największy dozwolony plik Excel w megabajtach (można zmienić w .env).
 MAX_IMPORT_FILE_SIZE_MB = env.int('MAX_IMPORT_FILE_SIZE_MB', default=10)
 
 # apps.pracownicy — silnik przydziału (NetworkX min-cost flow), patrz przydzial_flow.py
+# „Pokrętła” algorytmu: kara za niewłaściwy dział, waga kompetencji, kara za brak oceny.
+# Kara za dział musi być dużo większa od pozostałych, bo inaczej zmieni się kolejność zasad.
 PRZYDZIAL_PENALTY_DZIAL = env.int('PRZYDZIAL_PENALTY_DZIAL', default=10_000)
 PRZYDZIAL_KOSZT_MAX_KOMPETENCJI = env.int('PRZYDZIAL_KOSZT_MAX_KOMPETENCJI', default=10)
 PRZYDZIAL_BRAK_KOMPETENCJI_PENALTY = env.int('PRZYDZIAL_BRAK_KOMPETENCJI_PENALTY', default=1)
 
+# Dodatkowa ochrona włączana na serwerze produkcyjnym: wymuszone szyfrowanie
+# połączenia (HTTPS) i bezpieczne ciasteczka.
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True

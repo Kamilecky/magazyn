@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Wspólne notatki: działanie
+# ------------------------------------------------------------------------------
+# Co robi: pokazuje, dodaje i usuwa notatki w panelu bocznym bez przeładowania strony.
+# Warto wiedzieć: każdy zalogowany może usunąć każdą notatkę, także cudzą.
+# ==============================================================================
+
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.template.loader import render_to_string

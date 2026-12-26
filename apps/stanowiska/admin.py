@@ -1,3 +1,9 @@
+# ==============================================================================
+# DLA MANAGERA | Stanowiska w panelu administratora
+# ------------------------------------------------------------------------------
+# Co robi: ustala, jakie kolumny i filtry ma lista stanowisk w panelu /admin/.
+# ==============================================================================
+
 from django.contrib import admin
 from .models import Stanowisko
 

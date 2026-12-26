@@ -1,3 +1,12 @@
+# ==============================================================================
+# DLA MANAGERA | Kontrola wgrywanych plików
+# ------------------------------------------------------------------------------
+# Co robi: to pierwsza bramka przy imporcie. Odrzuca pliki inne niż .xlsx oraz zbyt duże.
+# Po co: chroni przed pomyłką użytkownika i przeciążeniem serwera.
+# Ograniczenie: sprawdza rozszerzenie i rozmiar, a nie zawartość. Zawartość
+# weryfikują dopiero parsery (katalog parsers/).
+# ==============================================================================
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 

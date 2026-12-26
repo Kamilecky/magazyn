@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Formularze importu (obecnie nieużywane)
+# ------------------------------------------------------------------------------
+# Co robi: opisuje formularze wgrywania plików Excel.
+# Warto wiedzieć: ekrany importu (views/import_*.py) odczytują pliki bezpośrednio
+# i nie korzystają z tych klas.
+# ==============================================================================
+
 from django import forms
 
 

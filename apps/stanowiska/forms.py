@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Katalog stanowisk: formularz
+# ------------------------------------------------------------------------------
+# Co robi: opisuje formularz dodawania i edycji stanowiska. Django samo sprawdza na jego
+# podstawie, czy użytkownik wpisał poprawne wartości.
+# ==============================================================================
+
 from django import forms
 from .models import Stanowisko
 

@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Katalog stanowisk: działanie
+# ------------------------------------------------------------------------------
+# Co robi: lista, podgląd, dodawanie, edycja i usuwanie stanowisk.
+# Dostęp: przegląda każdy zalogowany, zmienia tylko administrator.
+# Warto wiedzieć: obsada pokazuje tu zawsze 0, bo moduł nie jest połączony z algorytmem.
+# ==============================================================================
+
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -81,8 +89,8 @@ def edytuj(request, pk):
     return render(request, 'stanowiska/formularz.html', {'form': form, 'stanowisko': stanowisko, 'tryb': 'edycja'})
 
 
-# Usunięcie stanowiska — dowolny zalogowany użytkownik; tylko przez POST (GET przekierowuje na edycję, nie usuwa)
-@login_required
+# Usunięcie stanowiska — tylko rola admin (spójne z dodaj/edytuj); tylko przez POST (GET przekierowuje na edycję, nie usuwa)
+@wymaga_roli('admin')
 def usun(request, pk):
     stanowisko = get_object_or_404(Stanowisko, pk=pk)
     if request.method == 'POST':

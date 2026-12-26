@@ -1,3 +1,17 @@
+# ==============================================================================
+# DLA MANAGERA | PRZYSTANEK 3 z 9: kto ma do czego dostęp
+# ------------------------------------------------------------------------------
+# Co robi: to „bramkarz”. Zanim uruchomi się chroniona funkcja, sprawdza rolę użytkownika.
+# Jak wygląda w użyciu: linia @wymaga_roli('admin') nad funkcją oznacza „tylko dla
+# administratora". Taki dopisek z małpą nazywa się dekoratorem.
+#
+# Zasady w skrócie:
+#     każdy zalogowany      przegląda dane i uruchamia przydział
+#     HR, kierownik, admin  importują pliki Excel
+#     tylko admin           usuwa pracowników i plany, zmienia stanowiska
+# Blokada po 5 błędnych hasłach jest ustawiona w config/settings.py (AXES_...).
+# ==============================================================================
+
 from functools import wraps
 from django.shortcuts import render, redirect
 from django.contrib import messages
@@ -18,62 +32,41 @@ def _brak_dostepu(request, komunikat):
     return render(request, 'konta/brak_dostepu.html', {'komunikat': komunikat}, status=403)
 
 
-def wymaga_roli(*role):
-    """Decorator dla function-based views. Niezalogowany → redirect na login.
-    Zalogowany z błędną rolą → 403 (nie redirect).
-    Przykład: @wymaga_roli('admin') lub @wymaga_roli('admin', 'hr')
+def _wymaga_roli_wsrod(*dozwolone_role, komunikat):
+    """Wspólna implementacja dla wszystkich poniższych dekoratorów kontroli dostępu.
+    Niezalogowany → redirect na login. Zalogowany z błędną rolą → 403 (nie redirect).
+    Django superuser (`is_superuser`) zawsze przechodzi — ma pełny dostęp niezależnie
+    od tego, czy ma przypisany `Profil` z rolą (konto zakładane przez `createsuperuser`
+    nie ma automatycznie żadnego Profilu, patrz `apps/konta/models.py`).
     """
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            # Niezalogowani trafiają na stronę logowania
             if not request.user.is_authenticated:
                 return redirect('login')
-            # Zalogowani bez wymaganej roli dostają stronę 403
-            if _get_rola(request.user) not in role:
-                return _brak_dostepu(
-                    request,
-                    f'Brak dostępu – wymagana rola: {", ".join(role)}.',
-                )
-            return view_func(request, *args, **kwargs)
+            if request.user.is_superuser or _get_rola(request.user) in dozwolone_role:
+                return view_func(request, *args, **kwargs)
+            return _brak_dostepu(request, komunikat)
         return wrapper
     return decorator
 
 
-# Dostęp dla roli hr oraz admin
-def tylko_hr(view_func):
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect('login')
-        rola = _get_rola(request.user)
-        if rola not in ('hr', 'admin'):
-            return _brak_dostepu(request, 'Brak dostępu – ta strona jest dostępna tylko dla roli HR.')
-        return view_func(request, *args, **kwargs)
-    return wrapper
+def wymaga_roli(*role):
+    """Decorator dla function-based views.
+    Przykład: @wymaga_roli('admin') lub @wymaga_roli('admin', 'hr')
+    """
+    return _wymaga_roli_wsrod(*role, komunikat=f'Brak dostępu – wymagana rola: {", ".join(role)}.')
 
+
+# Dostęp dla roli hr oraz admin
+tylko_hr = _wymaga_roli_wsrod('hr', 'admin', komunikat='Brak dostępu – ta strona jest dostępna tylko dla roli HR.')
 
 # Dostęp dla roli kierownik oraz admin
-def tylko_kierownik(view_func):
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect('login')
-        rola = _get_rola(request.user)
-        if rola not in ('kierownik', 'admin'):
-            return _brak_dostepu(request, 'Brak dostępu – ta strona jest dostępna tylko dla roli Kierownika.')
-        return view_func(request, *args, **kwargs)
-    return wrapper
-
+tylko_kierownik = _wymaga_roli_wsrod(
+    'kierownik', 'admin', komunikat='Brak dostępu – ta strona jest dostępna tylko dla roli Kierownika.'
+)
 
 # Dostęp dla hr, kierownik oraz admin — wyklucza tylko niezalogowanych i nieznane role
-def hr_lub_kierownik(view_func):
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect('login')
-        rola = _get_rola(request.user)
-        if rola not in ('hr', 'kierownik', 'admin'):
-            return _brak_dostepu(request, 'Brak dostępu – wymagane zalogowanie z odpowiednią rolą.')
-        return view_func(request, *args, **kwargs)
-    return wrapper
+hr_lub_kierownik = _wymaga_roli_wsrod(
+    'hr', 'kierownik', 'admin', komunikat='Brak dostępu – wymagane zalogowanie z odpowiednią rolą.'
+)

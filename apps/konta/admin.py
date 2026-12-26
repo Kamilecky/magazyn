@@ -1,3 +1,9 @@
+# ==============================================================================
+# DLA MANAGERA | Role w panelu administratora
+# ------------------------------------------------------------------------------
+# Co robi: dzięki temu plikowi administrator nadaje role w panelu /admin/.
+# ==============================================================================
+
 from django.contrib import admin
 from .models import Profil
 

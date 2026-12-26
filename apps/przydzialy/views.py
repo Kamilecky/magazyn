@@ -1,3 +1,12 @@
+# ==============================================================================
+# DLA MANAGERA | Dashboard obsady (część niedokończona)
+# ------------------------------------------------------------------------------
+# Co robi: pokazuje listę stanowisk, liczbę pracowników i ostatni plan.
+# Warto wiedzieć: obsada pokazuje tu zawsze 0, bo ekran nie jest połączony z nowym
+# algorytmem. Prawdziwe wyniki są na stronie „Plany dzienne” -> „Wyniki”
+# (apps/pracownicy/views/przydzial.py).
+# ==============================================================================
+
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from apps.stanowiska.models import Stanowisko

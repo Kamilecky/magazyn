@@ -1,3 +1,24 @@
+# ==============================================================================
+# DLA MANAGERA | PRZYSTANEK 2 z 9: jakie dane przechowujemy
+# ------------------------------------------------------------------------------
+# Co robi: każda klasa poniżej to jedna tabela w bazie, a każde pole to jedna kolumna.
+#
+# Trzy grupy tabel:
+#     PLAN        PlanDzienny -> ZapotrzebowanieGodzinowe -> Aktywnosc
+#                 „ilu ludzi, przy jakiej czynności, o której godzinie”
+#     LUDZIE      Pracownik + KompetencjaPracownika + AbsencjaPracownika (etat)
+#                 PracownikAPT + OcenaAPT + KolumnaAPT (agencja)
+#     WYNIK       PrzydzialDzienny, czyli gotowy przydział dla jednego planu
+# Do tego KonfiguracjaZmian: która brygada (A/B/C/D) pracuje na której zmianie.
+#
+# Jak czytać powiązania:
+#     ForeignKey       „wiele do jednego”, np. wiele kompetencji jednego pracownika
+#     OneToOneField    „jeden do jednego”, np. jeden wynik dla jednego planu
+#     CASCADE          usunięcie rekordu usuwa też dane od niego zależne
+#
+# Na co zwrócić uwagę: są tu dane osobowe (nazwiska, numery ewidencyjne, nieobecności).
+# ==============================================================================
+
 from django.db import models
 from django.contrib.auth.models import User
 
@@ -39,7 +60,7 @@ class PlanDzienny(models.Model):
 
 
 # Zapotrzebowanie na pracowników dla danej aktywności, zmiany i godziny
-# Jeden rekord = jeden punkt na wykresie godzinowym (24 rekordy per aktywność per zmiana)
+# Jeden rekord = jeden punkt na wykresie godzinowym (24 rekordy per aktywność: 3 zmiany × 8 godzin)
 class ZapotrzebowanieGodzinowe(models.Model):
     plan = models.ForeignKey(PlanDzienny, on_delete=models.CASCADE, related_name='zapotrzebowania')
     aktywnosc = models.ForeignKey('Aktywnosc', on_delete=models.CASCADE, related_name='zapotrzebowania')
