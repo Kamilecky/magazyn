@@ -11,8 +11,17 @@
 })();
 </script>
 <style>
-  :root { --app-bg: #f0f2f5; --app-th-bg: #e9ecef; }
-  [data-bs-theme="dark"] { --app-bg: #15181c; --app-th-bg: #2b3035; color-scheme: dark; }
+  /* --app-bar-*: kolory górnego paska, menu bocznego i nagłówków paneli wysuwanych */
+  :root {
+    --app-bg: #f0f2f5; --app-th-bg: #e9ecef;
+    --app-bar-bg: #ffffff; --app-bar-text: #343a40; --app-bar-label: #5c636a;
+    --app-bar-hover: #e9ecef; --app-bar-hover-text: #000; --app-bar-border: #dee2e6;
+  }
+  [data-bs-theme="dark"] {
+    --app-bg: #15181c; --app-th-bg: #2b3035; color-scheme: dark;
+    --app-bar-bg: #1a1d23; --app-bar-text: #c9d1d9; --app-bar-label: #8b949e;
+    --app-bar-hover: #2d3139; --app-bar-hover-text: #fff; --app-bar-border: #2d3139;
+  }
 
   /* Przycisk trybu: pod nazwą użytkownika, zostaje na miejscu przy przewijaniu.
      z-index poniżej 1000, żeby nie zasłaniał menu użytkownika i okienek. */

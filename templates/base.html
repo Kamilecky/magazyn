@@ -10,6 +10,8 @@
   {% include '_motyw_head.html' %}
   <style>
     body { background-color: var(--app-bg); margin: 0; }
+    .app-navbar { background: var(--app-bar-bg); border-bottom: 1px solid var(--app-bar-border); }
+    .app-naglowek { background: var(--app-bar-bg); color: var(--app-bar-text); }
     .navbar-brand { font-weight: 700; letter-spacing: 1px; }
     .score-bar .progress { height: 22px; border-radius: 4px; }
     .table th { background-color: var(--app-th-bg); }
@@ -19,8 +21,9 @@
       width: 240px;
       min-width: 240px;
       min-height: calc(100vh - 56px);
-      background: #1a1d23;
-      color: #c9d1d9;
+      background: var(--app-bar-bg);
+      color: var(--app-bar-text);
+      border-right: 1px solid var(--app-bar-border);
       display: flex;
       flex-direction: column;
       transition: width .25s ease, min-width .25s ease;
@@ -30,14 +33,14 @@
 
     .sidebar-section {
       padding: 10px 0 4px 0;
-      border-bottom: 1px solid #2d3139;
+      border-bottom: 1px solid var(--app-bar-border);
     }
     .sidebar-section-label {
       font-size: .68rem;
       font-weight: 700;
       letter-spacing: .08em;
       text-transform: uppercase;
-      color: #6e7681;
+      color: var(--app-bar-label);
       padding: 0 14px 4px 14px;
       white-space: nowrap;
       overflow: hidden;
@@ -49,7 +52,7 @@
       align-items: center;
       gap: 10px;
       padding: 7px 14px;
-      color: #c9d1d9;
+      color: var(--app-bar-text);
       text-decoration: none;
       border-radius: 6px;
       margin: 1px 6px;
@@ -58,7 +61,7 @@
       overflow: hidden;
       transition: background .15s;
     }
-    .sidebar-link:hover { background: #2d3139; color: #fff; }
+    .sidebar-link:hover { background: var(--app-bar-hover); color: var(--app-bar-hover-text); }
     .sidebar-link.active { background: #0d6efd; color: #fff; }
     .sidebar-link i { font-size: 1rem; min-width: 20px; text-align: center; flex-shrink: 0; }
     .sidebar-link span { overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
@@ -85,7 +88,7 @@
     #sidebarToggle {
       background: none;
       border: none;
-      color: #c9d1d9;
+      color: var(--app-bar-text);
       font-size: 1.1rem;
       padding: 10px 14px;
       cursor: pointer;
@@ -95,7 +98,7 @@
       align-items: center;
       gap: 10px;
     }
-    #sidebarToggle:hover { background: #2d3139; }
+    #sidebarToggle:hover { background: var(--app-bar-hover); }
     #sidebar.collapsed #sidebarToggle { justify-content: center; padding: 10px 0; }
     #sidebar.collapsed #sidebarToggleLabel { opacity: 0; width: 0; overflow: hidden; }
 
@@ -132,7 +135,7 @@
 
 {% if user.is_authenticated %}
 <!-- TOP NAVBAR -->
-<nav class="navbar navbar-dark bg-dark" style="height:56px">
+<nav class="navbar app-navbar" style="height:56px">
   <div class="container-fluid">
     <a class="navbar-brand" href="/"><i class="bi bi-grid-3x3-gap-fill"></i> System Magazynowy</a>
     <ul class="navbar-nav ms-auto flex-row">
@@ -265,9 +268,9 @@
 
 <!-- ===== OFFCANVAS: Instrukcja obsługi ===== -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasInstrukcja" style="width:min(680px,96vw)">
-  <div class="offcanvas-header border-bottom" style="background:#1a1d23; color:#c9d1d9">
+  <div class="offcanvas-header border-bottom app-naglowek">
     <h5 class="offcanvas-title"><i class="bi bi-question-circle-fill me-2"></i>Instrukcja obsługi</h5>
-    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
   </div>
   <div class="offcanvas-body" style="font-size:.9rem; overflow-y:auto">
 
@@ -414,9 +417,9 @@
 
 <!-- ===== OFFCANVAS: Notatki ===== -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasNotatki" style="width:420px">
-  <div class="offcanvas-header border-bottom" style="background:#1a1d23; color:#c9d1d9">
+  <div class="offcanvas-header border-bottom app-naglowek">
     <h5 class="offcanvas-title"><i class="bi bi-journal-text me-2"></i>Notatki</h5>
-    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
   </div>
   <div class="offcanvas-body d-flex flex-column p-0">
     <div class="p-3 border-bottom">
@@ -435,9 +438,9 @@
 
 <!-- ===== OFFCANVAS: Zabezpieczenia ===== -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasZabezpieczenia" style="width:min(620px,96vw)">
-  <div class="offcanvas-header border-bottom" style="background:#1a1d23; color:#c9d1d9">
+  <div class="offcanvas-header border-bottom app-naglowek">
     <h5 class="offcanvas-title"><i class="bi bi-shield-fill-check me-2 text-success"></i>Zabezpieczenia systemu</h5>
-    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
   </div>
   <div class="offcanvas-body" style="font-size:.9rem; overflow-y:auto">
 
@@ -563,14 +566,18 @@
     setCollapsed(!sidebar.classList.contains('collapsed'));
   });
 
-  // Podświetl aktywny link
+  // Podświetl jedną pozycję menu: tę, której adres najdokładniej pasuje do strony.
+  // Np. /pracownicy/plany/ pasuje do „pracowników" i do „planów", wygrywa dłuższy adres.
   const path = window.location.pathname;
+  let aktywny = null;
   document.querySelectorAll('.sidebar-link[data-path]').forEach(link => {
     const lp = link.dataset.path;
-    if (lp && path.startsWith(lp) && lp !== '/') {
-      link.classList.add('active');
-    }
+    if (path.startsWith(lp) && (!aktywny || lp.length > aktywny.dataset.path.length)) aktywny = link;
   });
+  if (aktywny) {
+    aktywny.classList.add('active');
+    aktywny.setAttribute('aria-current', 'page');
+  }
 
   // Tooltip ikon przy zwiniętym sidebarze
   document.querySelectorAll('.sidebar-link[data-label]').forEach(link => {
