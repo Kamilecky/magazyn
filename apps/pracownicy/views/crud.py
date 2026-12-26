@@ -11,14 +11,13 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Prefetch, Q
 from django.db.models.functions import Length
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.konta.decorators import wymaga_roli
+from apps.konta.decorators import hr_lub_kierownik, wymaga_roli
 from ..models import AbsencjaPracownika, KompetencjaPracownika, PlanDzienny, Pracownik, PracownikAPT
 from .utils import _page_range
 
@@ -36,7 +35,7 @@ _ARKUSZ_SKROT = {
 
 
 # Lista pracowników z filtrowaniem, wyszukiwaniem i paginacją (50 na stronę)
-@login_required
+@hr_lub_kierownik
 def lista(request):
     # Parametry wyszukiwania i filtrowania z URL
     q         = request.GET.get('q', '').strip()        # szukaj po imieniu/nazwisku
@@ -169,7 +168,7 @@ def lista(request):
 
 
 # API endpoint: zwraca kompetencje pracownika jako JSON (używane przez modal w UI)
-@login_required
+@hr_lub_kierownik
 def kompetencje_pracownika(request, pk):
     p = get_object_or_404(Pracownik, pk=pk)
     komp = (
@@ -211,7 +210,7 @@ def usun_wszystkich(request):
 # ── Plany dzienne ──────────────────────────────────────────────────────────────
 
 # Lista wszystkich zaimportowanych planów dziennych z licznikami aktywności i rekordów
-@login_required
+@hr_lub_kierownik
 def plany_lista(request):
     plany = (
         PlanDzienny.objects
@@ -240,7 +239,7 @@ def usun_plan(request, pk):
 # ── Lista pracowników APT ──────────────────────────────────────────────────────
 
 # Lista pracowników agencyjnych z liczbą ocen i paginacją (50 na stronę)
-@login_required
+@hr_lub_kierownik
 def lista_pracownikow_apt(request):
     qs = PracownikAPT.objects.annotate(
         liczba_ocen=Count('oceny')

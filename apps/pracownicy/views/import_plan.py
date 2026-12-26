@@ -19,6 +19,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -26,7 +27,7 @@ from apps.konta.decorators import hr_lub_kierownik
 from ..models import Aktywnosc, KonfiguracjaZmian, PlanDzienny, ZapotrzebowanieGodzinowe
 from ..parsers.plan_dzienny import parsuj_plan_dzienny
 from ..validators import waliduj_plik_importu
-from .utils import _tmp_dir
+from .utils import _plik_podgladu, _tmp_dir
 
 
 # Widok importu planu zmianowego — obsługuje trzy akcje: upload, confirm, save_config
@@ -66,12 +67,12 @@ def import_plan_zmianowy(request):
     # Akcja: potwierdź import (użytkownik kliknął "Importuj" po podglądzie)
     if action == 'confirm':
         tmp_uuid = request.POST.get('tmp_uuid', '')
-        tmp_path = _tmp_dir() / f'{tmp_uuid}.json'
+        tmp_path = _plik_podgladu(tmp_uuid)
         retry_url = reverse('import_danych:import_plan_zmianowy')
         if workflow:
             retry_url += '?workflow=1'
         # Plik tymczasowy może wygasnąć jeśli użytkownik odczekał zbyt długo
-        if not tmp_path.exists():
+        if tmp_path is None:
             messages.error(request, 'Sesja importu wygasła — prześlij plik ponownie.')
             return redirect(retry_url)
         try:
@@ -184,6 +185,7 @@ def import_plan_zmianowy(request):
 
 
 # Zapisuje plan dzienny do DB z rekordami ZapotrzebowanieGodzinowe
+@transaction.atomic
 def _zapisz_plan_dzienny(data: dict, user) -> None:
     raw = data.get('data_planu', '')
     try:

@@ -325,6 +325,10 @@
 
 {% block extra_js %}
 <script>
+// Zamienia znaki specjalne na zwykły tekst, żeby nazwa z Excela nigdy nie zadziałała jak kod HTML
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, z => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
+}
 (function () {
   'use strict';
   const modalEl   = document.getElementById('modalKompetencje');
@@ -337,7 +341,7 @@
     if (!btn) return;
     const pk   = btn.dataset.pk;
     const name = btn.dataset.name;
-    titleEl.innerHTML = `<i class="bi bi-grid-3x3 me-2 text-primary"></i>Kompetencje — <strong>${name}</strong>`;
+    titleEl.innerHTML = `<i class="bi bi-grid-3x3 me-2 text-primary"></i>Kompetencje — <strong>${esc(name)}</strong>`;
     bodyEl.innerHTML  = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
     modalInst.show();
 
@@ -358,13 +362,13 @@
         for (const [dzial, komp] of Object.entries(grouped)) {
           html += `<div class="mb-3">
             <div class="text-uppercase fw-semibold small text-secondary mb-1"
-                 style="letter-spacing:.05em">${dzial}</div>
+                 style="letter-spacing:.05em">${esc(dzial)}</div>
             <table class="table table-sm table-hover mb-0"><tbody>`;
           komp.forEach(k => {
             const v = k.wynik;
             const fmt = Number.isInteger(v) ? v : parseFloat(v.toFixed(2));
-            html += `<tr><td class="ps-2">${k.aktywnosc}</td>
-              <td class="text-end fw-semibold pe-2" style="width:60px">${fmt}</td></tr>`;
+            html += `<tr><td class="ps-2">${esc(k.aktywnosc)}</td>
+              <td class="text-end fw-semibold pe-2" style="width:60px">${esc(fmt)}</td></tr>`;
           });
           html += `</tbody></table></div>`;
         }

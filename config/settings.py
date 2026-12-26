@@ -56,6 +56,9 @@ AUTHENTICATION_BACKENDS = [
 
 # django-axes: blokada po 5 nieudanych próbach logowania przez 15 minut
 AXES_FAILURE_LIMIT = 5
+# Liczymy próby na konto, a nie na adres IP. Dzięki temu pomyłki jednej osoby nie blokują
+# całego biura, a zgadywanie hasła z wielu adresów też kończy się blokadą.
+AXES_LOCKOUT_PARAMETERS = ['username']
 AXES_COOLOFF_TIME = 0.25          # godziny — 0.25h = 15 minut
 AXES_RESET_ON_SUCCESS = True      # odblokuj przy pomyślnym logowaniu
 AXES_LOCKOUT_TEMPLATE = 'konta/zablokowany.html'

@@ -2,13 +2,13 @@
 # DLA MANAGERA | Wspólne notatki: działanie
 # ------------------------------------------------------------------------------
 # Co robi: pokazuje, dodaje i usuwa notatki w panelu bocznym bez przeładowania strony.
-# Warto wiedzieć: każdy zalogowany może usunąć każdą notatkę, także cudzą.
+# Warto wiedzieć: każdy użytkownik z rolą może usunąć każdą notatkę, także cudzą.
 # ==============================================================================
 
 from django.http import JsonResponse
-from django.contrib.auth.decorators import login_required
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
+from apps.konta.decorators import hr_lub_kierownik
 from .models import Notatka
 
 
@@ -21,13 +21,13 @@ def _lista_response(request):
 
 
 # GET /notatki/ — zwraca aktualną listę notatek jako HTML w JSON (odpytywane przez AJAX)
-@login_required
+@hr_lub_kierownik
 def lista(request):
     return _lista_response(request)
 
 
 # POST /notatki/dodaj/ — tworzy nową notatkę i zwraca odświeżoną listę
-@login_required
+@hr_lub_kierownik
 @require_POST
 def dodaj(request):
     tresc = (request.POST.get('tresc') or '').strip()
@@ -38,7 +38,7 @@ def dodaj(request):
 
 
 # POST /notatki/<pk>/usun/ — usuwa notatkę i zwraca odświeżoną listę
-@login_required
+@hr_lub_kierownik
 @require_POST
 def usun(request, pk):
     # filter().delete() zamiast get_object_or_404 — brak wyjątku gdy notatka już usunięta

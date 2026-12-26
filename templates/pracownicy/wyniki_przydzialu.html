@@ -355,6 +355,10 @@ const DZIAL_DATA  = JSON.parse(document.getElementById('dzial-data-json').textCo
 const aktModal    = new bootstrap.Modal(document.getElementById('aktModal'));
 
 /* helpers */
+// Zamienia znaki specjalne na zwykły tekst, żeby nazwa z Excela nigdy nie zadziałała jak kod HTML
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, z => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
+}
 function _zgCls(zg) {
   if (!zg) return 'bg-secondary';
   const l = zg[0].toUpperCase();
@@ -370,7 +374,7 @@ function _czHtml(czynnosci) {
   if (!czynnosci || !czynnosci.length) return '<span class="text-muted small fst-italic">Brak danych</span>';
   return '<div class="d-flex flex-wrap gap-1">'
     + czynnosci.map(c =>
-        `<span class="badge rounded-pill fw-normal ${c.w_db?'text-bg-success':'text-bg-danger'}" style="font-size:.73rem">${c.w_db?'✓':'✗'} ${c.nazwa}</span>`
+        `<span class="badge rounded-pill fw-normal ${c.w_db?'text-bg-success':'text-bg-danger'}" style="font-size:.73rem">${c.w_db?'✓':'✗'} ${esc(c.nazwa)}</span>`
       ).join('')
     + '</div>';
 }
@@ -378,7 +382,7 @@ function _kompHtml(top_komp) {
   if (!top_komp || !top_komp.length) return '<span class="text-muted small fst-italic">Brak kompetencji</span>';
   return '<div class="d-flex flex-wrap gap-1">'
     + top_komp.map(k =>
-        `<span class="badge bg-light text-dark border" style="font-size:.71rem">${k.nazwa} <strong class="text-primary">${k.wynik}</strong></span>`
+        `<span class="badge bg-light text-dark border" style="font-size:.71rem">${esc(k.nazwa)} <strong class="text-primary">${esc(k.wynik)}</strong></span>`
       ).join('')
     + '</div>';
 }
@@ -388,10 +392,10 @@ function _rankHtml(group_rankings) {
   return '<div class="d-flex flex-column gap-1">'
     + group_rankings.map(r =>
         `<div class="d-flex align-items-center gap-2 border rounded px-2 py-1" style="font-size:.8rem">
-           <span class="badge bg-secondary fw-normal" style="font-size:.65rem">#${r.nr}</span>
-           <span class="flex-grow-1">${r.nazwa}</span>
-           <span class="text-muted small">miejsce <strong>${r.rank}</strong></span>
-           <span class="badge bg-success">${r.score}</span>
+           <span class="badge bg-secondary fw-normal" style="font-size:.65rem">#${esc(r.nr)}</span>
+           <span class="flex-grow-1">${esc(r.nazwa)}</span>
+           <span class="text-muted small">miejsce <strong>${esc(r.rank)}</strong></span>
+           <span class="badge bg-success">${esc(r.score)}</span>
          </div>`
       ).join('')
     + '</div>';
@@ -416,7 +420,7 @@ document.querySelectorAll('.akt-modal-trigger').forEach(btn => {
     if (groups.length) {
       czBody = groups.map(g =>
         `<div class="mb-2">
-          <div class="fw-semibold text-muted mb-1" style="font-size:.78rem">#${g.nr} ${g.nazwa}</div>
+          <div class="fw-semibold text-muted mb-1" style="font-size:.78rem">#${esc(g.nr)} ${esc(g.nazwa)}</div>
           ${_czHtml(g.czynnosci)}
         </div>`
       ).join('<hr class="my-2">');
@@ -428,12 +432,12 @@ document.querySelectorAll('.akt-modal-trigger').forEach(btn => {
     if (workers.length) {
       body += _sec('trophy text-success', 'Przydzieleni pracownicy z oceną procesową',
         workers.map((w, i) => {
-          const zg = w.zmiana_grupa ? `<span class="badge ${_zgCls(w.zmiana_grupa)} ms-1" style="font-size:.65rem">${w.zmiana_grupa}</span>` : '';
+          const zg = w.zmiana_grupa ? `<span class="badge ${_zgCls(w.zmiana_grupa)} ms-1" style="font-size:.65rem">${esc(w.zmiana_grupa)}</span>` : '';
           return `<div class="border rounded p-2 mb-1">
             <div class="d-flex align-items-center flex-wrap gap-1">
               <span class="fw-semibold text-muted me-1">${i+1}.</span>
-              <span class="fw-semibold">${w.imie[0]}. ${w.nazwisko}</span>${zg}
-              <span class="badge bg-success ms-1" style="font-size:.68rem">${w.wynik}</span>
+              <span class="fw-semibold">${esc((w.imie || "")[0])}. ${esc(w.nazwisko)}</span>${zg}
+              <span class="badge bg-success ms-1" style="font-size:.68rem">${esc(w.wynik)}</span>
             </div>
             <div class="mt-1">${_kompHtml(w.top_komp)}</div>
           </div>`;
@@ -460,7 +464,7 @@ document.querySelectorAll('.dzial-modal-trigger').forEach(btn => {
     if (groups.length) {
       body = groups.map(g =>
         _sec('diagram-3 text-info',
-          `Grupa #${g.nr}: ${g.nazwa}`,
+          `Grupa #${esc(g.nr)}: ${esc(g.nazwa)}`,
           _czHtml(g.czynnosci))
       ).join('<hr class="my-2">');
     } else {
@@ -478,8 +482,8 @@ document.querySelectorAll('.prac-modal-trigger').forEach(el => {
     const w  = WORKER_DATA[pk];
     if (!w) return;
 
-    const zg = w.zmiana_grupa ? `<span class="badge ${_zgCls(w.zmiana_grupa)}" style="font-size:.7rem">${w.zmiana_grupa}</span>` : '';
-    const sc = w.wynik ? `<span class="badge bg-success ms-1" style="font-size:.7rem">${w.wynik}</span>` : '';
+    const zg = w.zmiana_grupa ? `<span class="badge ${_zgCls(w.zmiana_grupa)}" style="font-size:.7rem">${esc(w.zmiana_grupa)}</span>` : '';
+    const sc = w.wynik ? `<span class="badge bg-success ms-1" style="font-size:.7rem">${esc(w.wynik)}</span>` : '';
 
     const body = `<div class="d-flex align-items-center gap-1 mb-3">${zg}${sc}</div>`
       + _sec('star text-warning', 'Top kompetencje', _kompHtml(w.top_komp))

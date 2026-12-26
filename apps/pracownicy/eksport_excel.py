@@ -302,6 +302,20 @@ def _arkusz_ostrzezenia(ws, ostrzezenia: list[str]) -> None:
         c.fill, c.alignment, c.border = _WARN_FILL, _WRAP, _BORDER
 
 
+# Tekst z importu zaczynający się od "=" Excel uznałby za formułę i ją wykonał.
+# Oznaczamy takie komórki jako zwykły tekst. Podsumowanie zawiera nasze własne formuły,
+# więc tam zabezpieczamy tylko nazwę pliku planu (B3).
+def _wylacz_obce_formuly(wb) -> None:
+    komorki = [wb['Podsumowanie']['B3']]
+    for ws in wb.worksheets:
+        if ws.title != 'Podsumowanie':
+            komorki.extend(c for wiersz in ws.iter_rows() for c in wiersz)
+    for c in komorki:
+        if c.data_type == 'f':
+            c.data_type = 's'
+            c.quotePrefix = True  # zostaje tekstem także po edycji komórki w Excelu
+
+
 # Buduje skoroszyt z wynikiem przydziału; `litera_map` = {nr_zmiany: litera grupy}
 def buduj_skoroszyt(plan, dane: dict, litera_map: dict | None = None, wygenerowano=None) -> Workbook:
     litera_map = litera_map or {}
@@ -312,6 +326,7 @@ def buduj_skoroszyt(plan, dane: dict, litera_map: dict | None = None, wygenerowa
     _arkusz_nieprzydzieleni(wb.create_sheet(), dane, litera_map)
     if dane.get('__ostrzezenia_dzialow__'):
         _arkusz_ostrzezenia(wb.create_sheet(), dane['__ostrzezenia_dzialow__'])
+    _wylacz_obce_formuly(wb)
     for ws in wb.worksheets:
         ws.sheet_view.zoomScale = 90
         ws.page_setup.orientation = 'landscape'

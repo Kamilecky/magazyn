@@ -20,6 +20,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -28,7 +29,7 @@ from ..models import AbsencjaPracownika, Aktywnosc, KompetencjaPracownika, Praco
 from ..parsers.kompetencje import parsuj_kompetencje
 from ..parsers.struktura import parsuj_strukture
 from ..validators import waliduj_plik_importu
-from .utils import _tmp_dir
+from .utils import _plik_podgladu, _tmp_dir
 
 
 # Widok importu pracowników — obsługuje dwa pliki: kompetencje i struktura (oba opcjonalne)
@@ -50,8 +51,8 @@ def import_pracownicy(request):
     # Akcja: potwierdź import — odczytaj dane z pliku tymczasowego i zapisz do DB
     if action == 'confirm':
         tmp_uuid = request.POST.get('tmp_uuid', '')
-        tmp_path = _tmp_dir() / f'{tmp_uuid}.json'
-        if not tmp_path.exists():
+        tmp_path = _plik_podgladu(tmp_uuid)
+        if tmp_path is None:
             messages.error(request, 'Sesja importu wygasła — prześlij pliki ponownie.')
             return redirect('import_danych:import_pracownicy')
         try:
@@ -222,9 +223,10 @@ def import_pracownicy(request):
     })
 
 
-# UWAGA przy zmianach: to miejsce usuwa dane. Zapis nie jest objęty jedną transakcją,
-# więc błąd w połowie może zostawić niepełną listę. Przed importem warto mieć kopię bazy.
+# UWAGA przy zmianach: to miejsce usuwa dane. Zapis jest objęty jedną transakcją
+# (@transaction.atomic): przy błędzie wszystko wraca do stanu sprzed importu.
 # Zapisuje pracowników do DB — DESTRUKTYWNE: usuwa wszystkich i tworzy od nowa
+@transaction.atomic
 def _zapisz_pracownikow(data: dict) -> None:
     # Usuń wszystkich istniejących pracowników (cascade usuwa kompetencje i absencje)
     Pracownik.objects.all().delete()

@@ -29,11 +29,11 @@ import math
 import re
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db.models import Avg
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from apps.konta.decorators import hr_lub_kierownik
 from .. import przydzial_flow
 from ..eksport_excel import buduj_skoroszyt
 from ..grupy_procesowe import GRUPY_PROCESOWE as _GP
@@ -742,7 +742,7 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
 
 
 # Wywołuje algorytm przydziału i zapisuje/aktualizuje PrzydzialDzienny dla planu
-@login_required
+@hr_lub_kierownik
 def przydziel_plan(request, pk):
     if request.method != 'POST':
         return redirect('pracownicy:plany_lista')
@@ -776,7 +776,7 @@ ZMIANA_NAZWA = {
 # i przygotowuje dane do okienek ze szczegółami (kliknięcie w osobę, czynność lub dział).
 # Ostrzeżenia o podobnych nazwach działów pokazuje osobno, nad podsumowaniem.
 # Wyświetla wyniki przydziału: tabele z pracownikami per zmiana i aktywność + dane do modali
-@login_required
+@hr_lub_kierownik
 def wyniki_przydzialu(request, pk):
     plan = get_object_or_404(PlanDzienny, pk=pk)
     try:
@@ -1065,7 +1065,7 @@ def wyniki_przydzialu(request, pk):
 
 
 # Pobiera wynik przydziału jako sformatowany plik Excel (podsumowanie + szczegóły)
-@login_required
+@hr_lub_kierownik
 def eksport_przydzialu_xlsx(request, pk):
     plan = get_object_or_404(PlanDzienny, pk=pk)
     try:

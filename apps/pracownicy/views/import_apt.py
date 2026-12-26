@@ -13,6 +13,7 @@ import uuid
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -20,7 +21,7 @@ from apps.konta.decorators import hr_lub_kierownik
 from ..models import KolumnaAPT, OcenaAPT, PracownikAPT
 from ..parsers.pracownicy_apt import parsuj_pracownikow_apt
 from ..validators import waliduj_plik_importu
-from .utils import _tmp_dir
+from .utils import _plik_podgladu, _tmp_dir
 
 
 # Widok importu APT — obsługuje trzy akcje: upload, confirm, save_mapping (konfiguracja kolumn)
@@ -41,13 +42,14 @@ def import_pracownicy_apt(request):
 
     # Akcja: zapisz mapowanie kolumn (admin przypisuje kolumny do działów)
     if action == 'save_mapping':
-        KolumnaAPT.objects.all().delete()
         nowe = []
         for i in range(1, 15):
             nazwa = request.POST.get(f'kolumna_{i}', '').strip()
             if nazwa:
                 nowe.append(KolumnaAPT(numer_kolumny=i, nazwa_dzialu=nazwa))
-        KolumnaAPT.objects.bulk_create(nowe)
+        with transaction.atomic():  # albo cała podmiana, albo nic
+            KolumnaAPT.objects.all().delete()
+            KolumnaAPT.objects.bulk_create(nowe)
         messages.success(request, f'Zapisano mapowanie {len(nowe)} kolumn APT.')
         kolumny = {k.numer_kolumny: k.nazwa_dzialu for k in KolumnaAPT.objects.all()}
         return render(request, 'pracownicy/import_pracownicy_apt.html', {
@@ -61,8 +63,8 @@ def import_pracownicy_apt(request):
     # Akcja: potwierdź import (synchronizacja APT: dodaj nowych, zaktualizuj istniejących, usuń usuniętych)
     if action == 'confirm':
         tmp_uuid = request.POST.get('tmp_uuid', '')
-        tmp_path = _tmp_dir() / f'{tmp_uuid}.json'
-        if not tmp_path.exists():
+        tmp_path = _plik_podgladu(tmp_uuid)
+        if tmp_path is None:
             messages.error(request, 'Sesja importu wygasła — prześlij plik ponownie.')
             return redirect('import_danych:import_pracownicy_apt')
         try:
@@ -121,6 +123,7 @@ def import_pracownicy_apt(request):
 
 
 # Synchronizuje pracowników APT: dodaje nowych, aktualizuje istniejących, usuwa usuniętych
+@transaction.atomic
 def _zapisz_pracownikow_apt(data: dict) -> dict:
     """Sync APT workers: update existing, create new, delete removed. Returns counts."""
     incoming = data['pracownicy_apt']

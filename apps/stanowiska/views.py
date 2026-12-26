@@ -2,14 +2,13 @@
 # DLA MANAGERA | Katalog stanowisk: działanie
 # ------------------------------------------------------------------------------
 # Co robi: lista, podgląd, dodawanie, edycja i usuwanie stanowisk.
-# Dostęp: przegląda każdy zalogowany, zmienia tylko administrator.
+# Dostęp: przegląda każdy z rolą, zmienia tylko administrator.
 # Warto wiedzieć: obsada pokazuje tu zawsze 0, bo moduł nie jest połączony z algorytmem.
 # ==============================================================================
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from apps.konta.decorators import wymaga_roli
+from apps.konta.decorators import hr_lub_kierownik, wymaga_roli
 from .models import Stanowisko
 from .forms import StanowiskoForm
 
@@ -25,7 +24,7 @@ def _pracownicy_ze_stanowiska(stanowisko_nazwa):
 
 
 # Lista wszystkich stanowisk z aktualnym poziomem obsady i kolorem paska
-@login_required
+@hr_lub_kierownik
 def lista(request):
     stanowiska = Stanowisko.objects.all()
     dane = []
@@ -44,7 +43,7 @@ def lista(request):
 
 
 # Szczegóły jednego stanowiska z listą pracowników i paskiem obsady
-@login_required
+@hr_lub_kierownik
 def podglad(request, pk):
     stanowisko = get_object_or_404(Stanowisko, pk=pk)
     pracownicy_na_stanowisku = _pracownicy_ze_stanowiska(stanowisko.nazwa)

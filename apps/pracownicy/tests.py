@@ -362,7 +362,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
 
-        self.client.force_login(get_user_model().objects.create_user(username='w', password='x'))
+        self.client.force_login(get_user_model().objects.create_superuser(username='w', password='x'))
         plan = PlanDzienny.objects.create(nazwa_pliku='plan.xlsx')
         PrzydzialDzienny.objects.create(plan=plan, dane=self.DANE)
         resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
@@ -385,7 +385,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
             'nazwa': akt.nazwa, 'dzial': akt.dzial, 'wymagana': 2, 'godziny': {},
             'pracownicy': [wpis('Jan', 'Etatowy', False), wpis('Ola', 'Agencyjna', True)],
         }}})
-        self.client.force_login(get_user_model().objects.create_user(username='m', password='x'))
+        self.client.force_login(get_user_model().objects.create_superuser(username='m', password='x'))
         resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
 
         # Przyciski na stronie wskazują te same klucze, które są w danych okienka
@@ -417,7 +417,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
             '1': {'10': akt('OB', 1, 'PierwszaOB'), '11': akt('FF', 2, 'PierwszaFF')},
             '2': {'10': akt('OB', 3, 'DrugaOB')},
         })
-        self.client.force_login(get_user_model().objects.create_user(username='c', password='x'))
+        self.client.force_login(get_user_model().objects.create_superuser(username='c', password='x'))
         resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
 
         oczekiwane = {'1-10': 'PierwszaOB', '1-11': 'PierwszaFF', '2-10': 'DrugaOB'}
@@ -431,7 +431,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
 
-        user = get_user_model().objects.create_user(username='t', password='x')
+        user = get_user_model().objects.create_superuser(username='t', password='x')
         self.client.force_login(user)
         plan = PlanDzienny.objects.create(nazwa_pliku='Plan ŁÓDŹ 01.xlsx')
         PrzydzialDzienny.objects.create(plan=plan, dane=self.DANE)

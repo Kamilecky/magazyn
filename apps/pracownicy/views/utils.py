@@ -7,6 +7,7 @@
 # ==============================================================================
 
 """Drobne pomocnicze funkcje współdzielone przez kilka modułów views."""
+import uuid
 from pathlib import Path
 
 from django.conf import settings
@@ -18,6 +19,17 @@ def _tmp_dir() -> Path:
     d = Path(settings.BASE_DIR) / 'tmp'
     d.mkdir(exist_ok=True)
     return d
+
+
+# Zwraca ścieżkę podglądu importu, albo None gdy identyfikator jest błędny lub pliku nie ma.
+# Identyfikator przychodzi z przeglądarki, więc przyjmujemy tylko poprawny UUID. Inaczej wartość
+# typu "../plik" pozwalałaby czytać i kasować pliki spoza katalogu tmp/.
+def _plik_podgladu(tmp_uuid: str) -> Path | None:
+    try:
+        sciezka = _tmp_dir() / f'{uuid.UUID(tmp_uuid)}.json'
+    except (ValueError, AttributeError, TypeError):
+        return None
+    return sciezka if sciezka.exists() else None
 
 
 # Oblicza zakres numerów stron do wyświetlenia w paginacji (±3 od bieżącej strony)

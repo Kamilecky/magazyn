@@ -981,12 +981,13 @@ Konfiguracja w `settings.py`:
 
 ```python
 AXES_FAILURE_LIMIT = 5          # blokada po 5 nieudanych próbach
+AXES_LOCKOUT_PARAMETERS = ['username']  # licznik na konto, nie na adres IP
 AXES_COOLOFF_TIME = 0.25        # 15 minut (wartość w godzinach)
 AXES_RESET_ON_SUCCESS = True    # odblokuj przy pomyślnym logowaniu
 AXES_LOCKOUT_TEMPLATE = 'konta/zablokowany.html'
 ```
 
-Zablokowany IP/user widzi stronę `konta/zablokowany.html`. Odblokowanie ręczne: `python manage.py axes_reset` lub przez panel admina (`Axes > Access Attempts`).
+Użytkownik zablokowanego konta widzi stronę `konta/zablokowany.html`. Odblokowanie ręczne: `python manage.py axes_reset` lub przez panel admina (`Axes > Access Attempts`).
 
 Middleware `axes.middleware.AxesMiddleware` musi być ostatnim w `MIDDLEWARE`. Backend `axes.backends.AxesStandaloneBackend` musi być **pierwszy** w `AUTHENTICATION_BACKENDS`.
 

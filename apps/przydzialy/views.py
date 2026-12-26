@@ -8,14 +8,14 @@
 # ==============================================================================
 
 from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
+from apps.konta.decorators import hr_lub_kierownik
 from apps.stanowiska.models import Stanowisko
 from apps.pracownicy.models import Pracownik, PlanDzienny
 
 
 # Dashboard obsady — wyświetla stanowiska z aktualną liczbą przydzielonych pracowników
 # Obsada zawsze wynosi 0 (stary system PlanZmiany jest wyłączony; dane z nowego modułu pracownicy)
-@login_required
+@hr_lub_kierownik
 def dashboard(request):
     stanowiska = Stanowisko.objects.filter(aktywne=True)
     pracownicy_count = Pracownik.objects.count()

@@ -7,16 +7,16 @@
 # ==============================================================================
 
 """Widok macierzy procesowej — pokrycie grup procesowych i ranking pracowników."""
-from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count
 from django.shortcuts import render
 
+from apps.konta.decorators import hr_lub_kierownik
 from ..grupy_procesowe import GRUPY_PROCESOWE
 from ..models import Aktywnosc, KompetencjaPracownika
 
 
 # Wyświetla macierz 57 grup procesowych z top-8 pracownikami i statystykami pokrycia
-@login_required
+@hr_lub_kierownik
 def macierz_procesowa(request):
     # tryb='ranking' pokazuje top pracowników; tryb='mapowanie' pokazuje które czynności są w DB
     tryb = request.GET.get('tryb', 'ranking')

@@ -6,8 +6,8 @@
 # administratora". Taki dopisek z małpą nazywa się dekoratorem.
 #
 # Zasady w skrócie:
-#     każdy zalogowany      przegląda dane i uruchamia przydział
-#     HR, kierownik, admin  importują pliki Excel
+#     HR, kierownik, admin  przeglądają dane, importują pliki Excel i uruchamiają przydział
+#     konto bez roli        nie widzi żadnych danych (rolę nadaje administrator)
 #     tylko admin           usuwa pracowników i plany, zmienia stanowiska
 # Blokada po 5 błędnych hasłach jest ustawiona w config/settings.py (AXES_...).
 # ==============================================================================
@@ -68,5 +68,5 @@ tylko_kierownik = _wymaga_roli_wsrod(
 
 # Dostęp dla hr, kierownik oraz admin — wyklucza tylko niezalogowanych i nieznane role
 hr_lub_kierownik = _wymaga_roli_wsrod(
-    'hr', 'kierownik', 'admin', komunikat='Brak dostępu – wymagane zalogowanie z odpowiednią rolą.'
+    'hr', 'kierownik', 'admin', komunikat='Twoje konto nie ma jeszcze roli. Poproś administratora o jej nadanie.'
 )

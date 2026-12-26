@@ -469,7 +469,8 @@
         <ul class="mb-0 small text-muted ps-3">
           <li>Dekorator <code>@wymaga_roli('admin')</code> — usunięcie pracownika, usunięcie planu, usunięcie wszystkich</li>
           <li>Nieautoryzowany → przekierowanie na login; zły poziom uprawnień → HTTP 403</li>
-          <li>10 automatycznych testów dostępu (HR i Kierownik nie mogą wykonać akcji admina)</li>
+          <li>Konto bez nadanej roli nie widzi żadnych danych</li>
+          <li>Automatyczne testy dostępu (HR i Kierownik nie mogą wykonać akcji admina)</li>
         </ul>
       </div>
     </div>
@@ -481,7 +482,8 @@
         <h6 class="mb-1">Ochrona przed XSS w szablonach</h6>
         <ul class="mb-0 small text-muted ps-3">
           <li>Dane JSON przekazywane przez <code>&#123;&#123; zmienna|json_script:"id" &#125;&#125;</code> zamiast <code>|safe</code></li>
-          <li>Filtr <code>json_script</code> automatycznie escapuje <code>&lt; &gt; &amp;</code> — uniemożliwia wstrzyknięcie skryptu</li>
+          <li>Filtr <code>json_script</code> automatycznie escapuje <code>&lt; &gt; &amp;</code></li>
+          <li>Nazwy z Excela w okienkach ze szczegółami są zamieniane na zwykły tekst (funkcja <code>esc</code>)</li>
         </ul>
       </div>
     </div>
@@ -495,6 +497,7 @@
           <li>Akceptowane wyłącznie pliki <code>.xlsx</code></li>
           <li>Limit rozmiaru konfigurowalny przez <code>MAX_IMPORT_FILE_SIZE_MB</code> (domyślnie 10 MB)</li>
           <li>Walidacja w 3 widokach importu przed przetworzeniem</li>
+          <li>Błąd w trakcie zapisu cofa cały import, więc dotychczasowe dane zostają</li>
         </ul>
       </div>
     </div>
@@ -505,7 +508,7 @@
       <div>
         <h6 class="mb-1">Ograniczanie prób logowania (django-axes)</h6>
         <ul class="mb-0 small text-muted ps-3">
-          <li>Blokada IP po <strong>5 nieudanych próbach</strong> przez <strong>15 minut</strong></li>
+          <li>Blokada konta po <strong>5 nieudanych próbach</strong> przez <strong>15 minut</strong></li>
           <li>Automatyczne odblokowanie po pomyślnym logowaniu</li>
           <li>Strona lockout: <code>konta/zablokowany.html</code> (HTTP 429)</li>
         </ul>

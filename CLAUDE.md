@@ -163,6 +163,13 @@ JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via
 
 **Dark mode**: `templates/_motyw_head.html` (theme script + shared CSS) and `_motyw_przycisk.html` (toggle) are included in `base.html`, `login.html`, `404.html`, `500.html`. Style dark variants with `[data-bs-theme="dark"]`, not `prefers-color-scheme`. The `theme` localStorage key is shared with Django admin.
 
+## Security rules (tests: `apps/pracownicy/tests_bezpieczenstwo.py`)
+
+- Every data view needs `@hr_lub_kierownik` or `@wymaga_roli(...)`, never bare `@login_required` (accounts without a role must see nothing).
+- In JS, wrap every value put into `innerHTML` with `esc()`.
+- Resolve import previews only via `_plik_podgladu()` (validates the UUID); saving imports stays inside `@transaction.atomic`.
+- `tmp/` holds personal data and must never be committed.
+
 ## Windows-specific
 
 - **File paths in tools**: always use forward slashes (`C:/path/file`) — backslash paths silently fail.
