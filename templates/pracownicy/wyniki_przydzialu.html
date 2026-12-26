@@ -3,6 +3,20 @@
 {% load pracownicy_extras %}
 {% block title %}Wyniki przydziału — {{ plan.nazwa_pliku }}{% endblock %}
 
+{% block extra_css %}
+<style>
+  /* Kolory etykiet osób: najpierw tryb jasny, potem ciemny */
+  .osoba-nieobecna { background-color: #fee2e2; }
+  .osoba-brak-miejsc { background-color: #ffedd5; border-color: #f59e0b !important; }
+  .osoba-apt { background-color: #fefce8; }
+  .tekst-brak-miejsc { color: #b45309; }
+  [data-bs-theme="dark"] .osoba-nieobecna { background-color: #3b1518; }
+  [data-bs-theme="dark"] .osoba-brak-miejsc { background-color: #3d2608; }
+  [data-bs-theme="dark"] .osoba-apt { background-color: #332b05; }
+  [data-bs-theme="dark"] .tekst-brak-miejsc { color: #fbbf24; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
   <div>
@@ -130,14 +144,14 @@
           <span class="badge bg-secondary">{{ akt.przydzielono }}</span>
         </div>
         {% if akt.powody %}
-        <div class="px-3 pt-2 pb-1 d-flex flex-wrap gap-3" style="font-size:.78rem;border-bottom:1px solid #e5e7eb">
+        <div class="px-3 pt-2 pb-1 d-flex flex-wrap gap-3" style="font-size:.78rem;border-bottom:1px solid var(--bs-border-color)">
           {% if akt.powody.nieobecny %}
           <span class="text-danger d-flex align-items-center gap-1">
             <i class="bi bi-x-circle-fill"></i>{{ akt.powody.nieobecny }} nieobecnych
           </span>
           {% endif %}
           {% if akt.powody.capacity %}
-          <span class="d-flex align-items-center gap-1" style="color:#d97706">
+          <span class="d-flex align-items-center gap-1 tekst-brak-miejsc">
             <i class="bi bi-hourglass-split"></i>{{ akt.powody.capacity }}
             <span class="text-muted">— pasują, lecz aktywności są zapełnione</span>
           </span>
@@ -158,10 +172,10 @@
           <div class="d-flex flex-wrap gap-1">
             {% for prac in akt.pracownicy_etat %}
             <span class="badge fw-normal
-                  {% if prac.nieobecny %}border border-danger text-danger
-                  {% elif prac.powod == 'capacity' %}border text-dark
+                  {% if prac.nieobecny %}border border-danger text-danger osoba-nieobecna
+                  {% elif prac.powod == 'capacity' %}border text-dark osoba-brak-miejsc
                   {% else %}bg-light text-secondary border border-secondary-subtle{% endif %}"
-                  style="font-size:.78rem{% if prac.nieobecny %};background-color:#fee2e2{% elif prac.powod == 'capacity' %};background-color:#ffedd5;border-color:#f59e0b{% endif %}"
+                  style="font-size:.78rem"
                   title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.sektor %} · {{ prac.sektor }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% elif prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% endif %}"
                   data-bs-toggle="tooltip">
               {{ prac.imie|first }}. {{ prac.nazwisko }}{% if prac.nieobecny %} (N){% endif %}{% if prac.sektor %}<span class="badge ms-1 text-white" style="font-size:.6rem;padding:.15em .35em;background-color:#6b7280">{{ prac.sektor }}</span>{% endif %}
@@ -177,8 +191,8 @@
           </div>
           <div class="d-flex flex-wrap gap-1">
             {% for prac in akt.pracownicy_apt_list %}
-            <span class="badge fw-normal border border-warning text-dark"
-                  style="font-size:.78rem;background-color:#fefce8"
+            <span class="badge fw-normal border border-warning text-dark osoba-apt"
+                  style="font-size:.78rem"
                   title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% endif %} · APT"
                   data-bs-toggle="tooltip">
               {{ prac.imie|first }}. {{ prac.nazwisko }} (APT)
@@ -263,10 +277,10 @@
           <div class="d-flex flex-wrap gap-1">
             {% for prac in akt.pracownicy %}
             <div class="d-inline-flex align-items-center gap-1 border rounded px-2 py-1
-                        {% if prac.nieobecny %}border-danger text-danger
-                        {% elif prac.apt %}border-warning text-dark
+                        {% if prac.nieobecny %}border-danger text-danger osoba-nieobecna
+                        {% elif prac.apt %}border-warning text-dark osoba-apt
                         {% else %}border-primary{% endif %} prac-modal-trigger"
-                 style="font-size:.8rem;cursor:pointer{% if prac.nieobecny %};background-color:#fee2e2{% elif prac.apt %};background-color:#fefce8{% endif %}"
+                 style="font-size:.8rem;cursor:pointer"
                  data-prac-pk="{% if prac.apt %}apt{% else %}etat{% endif %}-{{ prac.pk }}"
                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.zmiana_grupa %} · {{ prac.zmiana_grupa }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% endif %}{% if prac.apt %} · APT{% endif %}">
               <span>{{ prac.imie|first }}. {{ prac.nazwisko }}{% if prac.nieobecny %} <i class="bi bi-x-circle-fill" style="font-size:.75rem"></i>{% endif %}</span>

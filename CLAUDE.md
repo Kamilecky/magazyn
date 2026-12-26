@@ -159,7 +159,9 @@ Three Bootstrap 5 modal triggers all share `#aktModal`:
 
 JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via `|safe` in `{% block extra_js %}`).
 
-**APT workers** display with `background-color:#fefce8` (inline, not Bootstrap class — Bootstrap's `bg-warning-subtle` renders dark in dark mode).
+**APT workers** use the `.osoba-apt` class (defined in `wyniki_przydzialu.html`, separate light and dark colours). Never put colours inline.
+
+**Dark mode**: `templates/_motyw_head.html` (theme script + shared CSS) and `_motyw_przycisk.html` (toggle) are included in `base.html`, `login.html`, `404.html`, `500.html`. Style dark variants with `[data-bs-theme="dark"]`, not `prefers-color-scheme`. The `theme` localStorage key is shared with Django admin.
 
 ## Windows-specific
 

@@ -403,7 +403,7 @@ Strona wynikowa przydziału. Składa się z:
   - Badge pomarańczowy (`background:#ffedd5`) — pasuje do aktywności, ale wszystkie pełne
   - Badge szary (`bg-light`) — brak dopasowania do żadnej aktywności zmiany
   - Skrót sektora (np. `FF`, `OB`, `IN`) wyświetlany jako mały szary chip; pełna info w tooltipie
-- **APT** — pracownicy agencyjni z żółtym badge'em (`background:#fefce8`), powód w tooltipie
+- **APT** — pracownicy agencyjni z żółtym badge'em (klasa `.osoba-apt`), powód w tooltipie
 
 ---
 
@@ -872,7 +872,7 @@ const MODAL_DATA = JSON.parse(document.getElementById('modal-data-json').textCon
 
 Widok przekazuje surowe struktury Pythona (`modal_data`, `worker_data`, `dzial_data`) — nie JSON string. Nie używaj `|safe` dla tych danych.
 
-**APT workers** wyświetlani z `background-color:#fefce8` (inline). Bootstrap `bg-warning-subtle` nie jest używany — w trybie ciemnym renderuje jako ciemnobrązowy.
+**APT workers** mają klasę `.osoba-apt` z osobnym kolorem dla trybu jasnego i ciemnego. Wspólny motyw i przycisk trybu: `templates/_motyw_head.html` i `templates/_motyw_przycisk.html`.
 
 ---
 

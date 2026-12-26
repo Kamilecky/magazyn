@@ -317,11 +317,9 @@
 }
 .col-filter:focus { border-color: #86b7fe; box-shadow: 0 0 0 2px rgba(13,110,253,.15); }
 .col-filter.cf-active { background: #fff3cd; border-color: #ffc107; }
-@media (prefers-color-scheme: dark) {
-  .col-filter { background: #2b3035; border-color: #495057; color: #dee2e6; }
-  .col-filter.cf-active { background: #3d3000; border-color: #ffc107; }
-  .col-filter-row th { background: #212529; }
-}
+[data-bs-theme="dark"] .col-filter { background: #2b3035; border-color: #495057; color: #dee2e6; }
+[data-bs-theme="dark"] .col-filter.cf-active { background: #3d3000; border-color: #ffc107; }
+[data-bs-theme="dark"] .col-filter-row th { background: #212529; }
 </style>
 {% endblock %}
 
