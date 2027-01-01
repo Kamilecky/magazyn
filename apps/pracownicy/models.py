@@ -17,6 +17,8 @@
 #     CASCADE          usunięcie rekordu usuwa też dane od niego zależne
 #
 # Na co zwrócić uwagę: są tu dane osobowe (nazwiska, numery ewidencyjne, nieobecności).
+# Powtarza się w każdej tabeli: class Meta ustala nazwę w panelu /admin/, kolejność i zakaz
+# powtórzeń, a __str__ mówi, jak wpis przedstawia się na listach.
 # ==============================================================================
 
 from django.db import models

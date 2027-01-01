@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Zmiana w bazie danych nr 0009
+# ------------------------------------------------------------------------------
+# Tworzy tabelę PrzydzialDzienny, w której zapisywany jest wynik przydziału.
+# Migracje to historia zmian w tabelach. Wykonanych już plików się nie edytuje.
+# ==============================================================================
+
 from django.db import migrations, models
 import django.db.models.deletion
 import django.utils.timezone

@@ -220,6 +220,9 @@ def plany_lista(request):
         )
         # select_related('przydzial') — sprawdza czy plan ma już obliczony przydział
         .select_related('przydzial')
+        # Pełny wynik przydziału jest duży, a lista pokazuje tylko jego datę. Bez defer baza
+        # grupowałaby po nim każdy wiersz planu i strona zwalniałaby z każdym nowym planem
+        .defer('przydzial__dane')
         .order_by('-data_importu')
     )
     return render(request, 'pracownicy/plany_lista.html', {'plany': plany})

@@ -5,8 +5,9 @@
 # listę pracowników. Tak jak przy planie, najpierw jest podgląd, potem zatwierdzenie.
 #
 # NAJWAŻNIEJSZE: zatwierdzenie zastępuje całą listę. Dotychczasowi pracownicy etatowi
-# są usuwani i zapisywani od nowa z pliku, więc plik musi być kompletny.
-# Ta sama osoba w obu plikach jest rozpoznawana po nazwisku i imieniu.
+# są usuwani i zapisywani od nowa z plików, dlatego oba pliki są wymagane, a podgląd
+# porównuje nowe liczby z obecnymi i ostrzega o brakach.
+# Jak rozpoznajemy tę samą osobę w obu plikach: patrz parsers/laczenie.py.
 # ==============================================================================
 
 """Import pracowników etatowych (kompetencje + struktura) — upload → podgląd → confirm.
@@ -16,6 +17,7 @@ ich od nowa z importu — patrz CLAUDE.md, „Pracownik import jest destrukcyjny
 """
 import json
 import uuid
+from collections import Counter
 from datetime import date
 
 from django.contrib import messages
@@ -27,12 +29,59 @@ from django.urls import reverse
 from apps.konta.decorators import hr_lub_kierownik
 from ..models import AbsencjaPracownika, Aktywnosc, KompetencjaPracownika, Pracownik
 from ..parsers.kompetencje import parsuj_kompetencje
+from ..parsers.laczenie import ostrzezenia_o_imiennikach, polacz_osoby
 from ..parsers.struktura import parsuj_strukture
 from ..validators import waliduj_plik_importu
+from .przydzial import _kod_departamentu, _znany_departament
 from .utils import _plik_podgladu, _tmp_dir
 
+# Te pola bierzemy wyłącznie z pliku struktury, bo w pliku kompetencji bywają niekompletne
+_TYLKO_STRUKTURA = ('dzial', 'zmiana', 'zmiana_grupa')
 
-# Widok importu pracowników — obsługuje dwa pliki: kompetencje i struktura (oba opcjonalne)
+
+# Łączy wpisy jednej osoby z obu plików. Dane ze struktury mają pierwszeństwo
+def _scal_pliki(z_kompetencji: dict, ze_struktury: dict) -> dict:
+    dane = {k: v for k, v in z_kompetencji.items() if k not in _TYLKO_STRUKTURA}
+    return {**dane, **ze_struktury}
+
+
+# Szuka oznak, że w plikach czegoś brakuje. Import można mimo to zatwierdzić, decyduje człowiek
+def _ostrzezenia_o_brakach(pracownicy: list[dict], stats: dict, w_bazie: dict) -> list[str]:
+    ostrzezenia = []
+
+    for nazwa in ('pracownikow', 'kompetencji'):
+        przed, po = w_bazie[nazwa], stats[f'total_{nazwa}']
+        if po < przed * 0.8:
+            etykieta = {'pracownikow': 'pracowników', 'kompetencji': 'kompetencji'}[nazwa]
+            ostrzezenia.append(f'Liczba {etykieta} spadnie z {przed} do {po}. Sprawdź, czy pliki są kompletne.')
+    if w_bazie['absencji'] and not stats['total_absencji']:
+        ostrzezenia.append(f'W pliku nie ma żadnych absencji, a w bazie jest ich {w_bazie["absencji"]}. '
+                           f'Po imporcie wszyscy będą uznani za obecnych.')
+
+    # Agencje (APT) są tylko w pliku kompetencji i to jest prawidłowe
+    etatowi = [p for p in pracownicy if not _kod_departamentu(p.get('departament')).startswith('APT')]
+    bez_struktury = [p for p in etatowi if not p.get('_sheet')]
+    bez_ocen = [p for p in etatowi if not p['kompetencje']]
+    if bez_struktury:
+        ostrzezenia.append(f'Brak w pliku struktury: {_kilka_osob(bez_struktury)}. '
+                           f'Nie będą mieć działu, zmiany ani absencji.')
+    if bez_ocen:
+        ostrzezenia.append(f'Bez żadnej oceny: {_kilka_osob(bez_ocen)}.')
+
+    nieznane = Counter(p['departament'] for p in pracownicy if not _znany_departament(p.get('departament')))
+    for kod, ile in nieznane.items():
+        ostrzezenia.append(f'Nieznany kod departamentu „{kod}” (osób: {ile}). '
+                           f'Przydział nie dopasuje ich po departamencie.')
+    return ostrzezenia
+
+
+# Skraca listę nazwisk, np. „7 os. (Kowalski Jan, Nowak Ewa, …)”
+def _kilka_osob(osoby: list[dict]) -> str:
+    nazwiska = ', '.join(f'{p["nazwisko"]} {p["imie"]}' for p in osoby[:5])
+    return f'{len(osoby)} os. ({nazwiska}{", …" if len(osoby) > 5 else ""})'
+
+
+# Widok importu pracowników — wymaga dwóch plików: kompetencje i struktura
 @hr_lub_kierownik
 def import_pracownicy(request):
     pracownicy_count = Pracownik.objects.count()
@@ -57,6 +106,9 @@ def import_pracownicy(request):
             return redirect('import_danych:import_pracownicy')
         try:
             data = json.loads(tmp_path.read_text(encoding='utf-8'))
+            if data.get('absencje'):
+                # Dawny zapis podglądu trzymał absencje osobno. Przyjęcie go zgubiłoby je po cichu
+                raise ValueError('podgląd pochodzi ze starszej wersji programu, wgraj pliki ponownie')
             _zapisz_pracownikow(data)
             s = data['stats']
             messages.success(
@@ -75,92 +127,69 @@ def import_pracownicy(request):
 
     # ETAP 1: wgranie plików i podgląd. Baza jeszcze się nie zmienia.
     # Akcja: upload — parsuj pliki i pokaż podgląd
+    # Oba pliki są wymagane: zapis tworzy listę od nowa, więc brak jednego skasowałby
+    # wszystkie zmiany i nieobecności albo wszystkie oceny.
     plik_kompetencje = request.FILES.get('plik_kompetencje')
     plik_struktura = request.FILES.get('plik_struktura')
 
-    if not plik_kompetencje and not plik_struktura:
-        messages.error(request, 'Wybierz co najmniej jeden plik.')
+    # Pokazuje błąd i formularz wgrywania. Baza zostaje bez zmian
+    def blad(tresc):
+        messages.error(request, tresc)
         return render(request, 'pracownicy/import_pracownicy.html', {
             'pracownicy_count': pracownicy_count,
             'workflow': workflow,
         })
 
-    # Słowniki wynikowe — scalane z obu plików (ten sam pracownik w obu)
-    pracownicy_dict: dict[tuple, dict] = {}
-    kompetencje_dict: dict[tuple, list] = {}
-    absencje_list: list[dict] = []
-    ostrzezenia: list[str] = []
+    if not plik_kompetencje or not plik_struktura:
+        return blad('Wybierz oba pliki: kompetencje i strukturę. Import tylko jednego z nich '
+                    'skasowałby dane, które są w drugim.')
 
-    if plik_kompetencje:
+    for plik in (plik_kompetencje, plik_struktura):
         try:
-            waliduj_plik_importu(plik_kompetencje)
+            waliduj_plik_importu(plik)
         except ValidationError as exc:
-            messages.error(request, exc.message)
-            return render(request, 'pracownicy/import_pracownicy.html', {
-                'pracownicy_count': pracownicy_count,
-                'workflow': workflow,
-            })
-        try:
-            p_list, k_dict, ostr = parsuj_kompetencje(plik_kompetencje)
-            for p in p_list:
-                key = (p['nazwisko'], p['imie'])
-                # Pola strukturalne (dzial, zmiana) NIE są brane z pliku kompetencji
-                # bo tam bywają niekompletne — zostaną nadpisane przez plik struktury
-                _tylko_struktura = {'dzial', 'zmiana', 'zmiana_grupa'}
-                p_komp = {k: v for k, v in p.items() if k not in _tylko_struktura}
-                pracownicy_dict[key] = {**pracownicy_dict.get(key, {}), **p_komp}
-            for key, komp in k_dict.items():
-                kompetencje_dict.setdefault(key, []).extend(komp)
-            ostrzezenia.extend(ostr)
-        except Exception as exc:
-            messages.error(request, f'Błąd parsowania pliku kompetencji: {exc}')
-            return render(request, 'pracownicy/import_pracownicy.html', {
-                'pracownicy_count': pracownicy_count,
-                'workflow': workflow,
-            })
+            return blad(exc.message)
 
-    if plik_struktura:
-        try:
-            waliduj_plik_importu(plik_struktura)
-        except ValidationError as exc:
-            messages.error(request, exc.message)
-            return render(request, 'pracownicy/import_pracownicy.html', {
-                'pracownicy_count': pracownicy_count,
-                'workflow': workflow,
-            })
-        try:
-            p_list, a_list, ostr = parsuj_strukture(plik_struktura)
-            for p in p_list:
-                key = (p['nazwisko'], p['imie'])
-                # Dane struktury nadpisują kompetencje dla tych samych pracowników (merge)
-                pracownicy_dict[key] = {**pracownicy_dict.get(key, {}), **p}
-            absencje_list.extend(a_list)
-            ostrzezenia.extend(ostr)
-        except Exception as exc:
-            messages.error(request, f'Błąd parsowania pliku struktury: {exc}')
-            return render(request, 'pracownicy/import_pracownicy.html', {
-                'pracownicy_count': pracownicy_count,
-                'workflow': workflow,
-            })
+    try:
+        z_kompetencji, ostrzezenia_k = parsuj_kompetencje(plik_kompetencje)
+    except Exception as exc:
+        return blad(f'Błąd parsowania pliku kompetencji: {exc}')
+    try:
+        ze_struktury, ostrzezenia_s = parsuj_strukture(plik_struktura)
+    except Exception as exc:
+        return blad(f'Błąd parsowania pliku struktury: {exc}')
 
-    if not pracownicy_dict:
-        messages.error(request, 'Nie znaleziono pracowników w przesłanych plikach.')
-        return render(request, 'pracownicy/import_pracownicy.html', {
-            'pracownicy_count': pracownicy_count,
-            'workflow': workflow,
-        })
+    # Zły plik lub zmieniony układ kolumn daje pusty wynik. Skutek byłby taki sam jak przy braku pliku
+    if not any(p['kompetencje'] for p in z_kompetencji):
+        return blad('W pliku kompetencji nie znaleziono żadnych ocen. Sprawdź, czy to właściwy plik.')
+    if not ze_struktury:
+        return blad(' '.join(['W pliku struktury nie znaleziono pracowników.', *ostrzezenia_s]))
 
-    # Scal pracowników z ich kompetencjami w jeden słownik
-    pracownicy_list = [
-        {**pdata, 'kompetencje': kompetencje_dict.get(key, [])}
-        for key, pdata in pracownicy_dict.items()
-    ]
+    pracownicy_list = polacz_osoby(z_kompetencji, ze_struktury, _scal_pliki)
+    for p in pracownicy_list:
+        p.setdefault('kompetencje', [])
+        if 'absencje' not in p:
+            # Osoba tylko z pliku kompetencji: dział i zmiana bywają tam niekompletne, więc ich nie bierzemy
+            p['absencje'] = []
+            for pole in _TYLKO_STRUKTURA:
+                p.pop(pole, None)
 
     stats = {
         'total_pracownikow': len(pracownicy_list),
         'total_kompetencji': sum(len(p['kompetencje']) for p in pracownicy_list),
-        'total_absencji': len(absencje_list),
+        'total_absencji': sum(len(p['absencje']) for p in pracownicy_list),
     }
+    # Liczby sprzed importu, żeby w podglądzie było widać, co się zmieni
+    w_bazie = {
+        'pracownikow': pracownicy_count,
+        'kompetencji': KompetencjaPracownika.objects.count(),
+        'absencji': AbsencjaPracownika.objects.count(),
+    }
+    ostrzezenia = [
+        *ostrzezenia_k, *ostrzezenia_s,
+        *_ostrzezenia_o_brakach(pracownicy_list, stats, w_bazie),
+        *ostrzezenia_o_imiennikach(pracownicy_list),
+    ]
 
     # Grupowanie per arkusz do podglądu w modalu (zakładki IB/OB/FF/ZW/PR)
     _SHEET_ORDER = ['Struktura IN', 'Struktura IB', 'Struktura OB', 'Struktura FF', 'Struktura ZW', 'Struktura PR']
@@ -200,7 +229,6 @@ def import_pracownicy(request):
 
     data = {
         'pracownicy': pracownicy_list,
-        'absencje': absencje_list,
         'ostrzezenia': ostrzezenia,
         'stats': stats,
     }
@@ -214,10 +242,11 @@ def import_pracownicy(request):
     return render(request, 'pracownicy/import_pracownicy.html', {
         'podglad_arkusze': podglad_arkusze,
         'stats': stats,
+        'w_bazie': w_bazie,
         'ostrzezenia': ostrzezenia,
         'tmp_uuid': tmp_id,
-        'plik_kompetencje_nazwa': plik_kompetencje.name if plik_kompetencje else None,
-        'plik_struktura_nazwa': plik_struktura.name if plik_struktura else None,
+        'plik_kompetencje_nazwa': plik_kompetencje.name,
+        'plik_struktura_nazwa': plik_struktura.name,
         'pracownicy_count': pracownicy_count,
         'workflow': workflow,
     })
@@ -267,8 +296,7 @@ def _zapisz_pracownikow(data: dict) -> None:
 
     # bulk_create zwraca listę z przypisanymi PKami — potrzebne do przypisania kompetencji
     created = Pracownik.objects.bulk_create(nowi)
-    # Mapa (imie, nazwisko) → pk — do wiązania kompetencji i absencji z pracownikiem
-    pk_by_name: dict[tuple, int] = {(p.imie, p.nazwisko): p.pk for p in created}
+    # Oceny i absencje wiążemy po kolejności na liście, nie po nazwisku, bo imiennicy to różne osoby
 
     # Zapisz kompetencje dla każdego pracownika
     aktywnosci_cache: dict[tuple, int] = {}
@@ -288,19 +316,13 @@ def _zapisz_pracownikow(data: dict) -> None:
             ))
     KompetencjaPracownika.objects.bulk_create(komp_objs, ignore_conflicts=True)
 
-    # Zapisz absencje — klucz format "Nazwisko|Imie" (z parsera struktury)
+    # Zapisz absencje
     abs_objs = []
-    for a in data['absencje']:
-        klucz = a.get('pracownik_klucz', '')
-        if '|' not in klucz:
-            continue
-        nazwisko, imie = klucz.split('|', 1)
-        pk = pk_by_name.get((imie, nazwisko))
-        if pk is None:
-            continue  # pracownik z absencją nie istnieje (tylko w strukturze, nie w kompetencjach)
-        try:
-            d = date.fromisoformat(a['data'][:10])
-        except (ValueError, KeyError):
-            continue
-        abs_objs.append(AbsencjaPracownika(pracownik_id=pk, data=d, typ=a['typ']))
+    for prac_data, prac_obj in zip(data['pracownicy'], created):
+        for a in prac_data.get('absencje', []):
+            try:
+                d = date.fromisoformat(a['data'][:10])
+            except (ValueError, KeyError):
+                continue
+            abs_objs.append(AbsencjaPracownika(pracownik_id=prac_obj.pk, data=d, typ=a['typ']))
     AbsencjaPracownika.objects.bulk_create(abs_objs, ignore_conflicts=True)

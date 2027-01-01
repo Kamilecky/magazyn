@@ -1,4 +1,5 @@
 {# DLA MANAGERA: Pasek postępu kolejnych kroków wprowadzania danych, wstawiany na ekrany importu. #}
+{# Zmienna krok to numer bieżącego etapu. Etapy z niższym numerem dostają znak „gotowe” #}
 {% if workflow %}
 <div class="workflow-progress">
   <div class="step {% if krok > 1 %}done{% elif krok == 1 %}current{% endif %}">

@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Zmiana w bazie danych nr 0011
+# ------------------------------------------------------------------------------
+# Tworzy tabelę KonfiguracjaZmian: która litera (A, B, C) pracuje na której zmianie.
+# Migracje to historia zmian w tabelach. Wykonanych już plików się nie edytuje.
+# ==============================================================================
+
 from django.db import migrations, models
 
 

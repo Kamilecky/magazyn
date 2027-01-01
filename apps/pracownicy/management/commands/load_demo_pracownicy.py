@@ -33,9 +33,11 @@ DEMO = [
 ]
 
 
+# Uruchomienie: python manage.py load_demo_pracownicy (obecnie kończy się błędem, patrz wyżej)
 class Command(BaseCommand):
     help = 'Ładuje demonstracyjnych pracowników z przypisanymi stanowiskami'
 
+    # Dodaje osoby z listy DEMO, a jeśli osoba już istnieje, aktualizuje jej dane
     def handle(self, *args, **options):
         dodano = zaktualizowano = 0
         for d in DEMO:

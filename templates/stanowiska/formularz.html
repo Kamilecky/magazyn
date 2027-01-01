@@ -11,6 +11,7 @@
      class="btn btn-outline-secondary btn-sm">← Wróć</a>
 </div>
 
+{# Dane sprawdza serwer (novalidate wyłącza sprawdzanie w przeglądarce) #}
 <form method="post" novalidate>
   {% csrf_token %}
 
@@ -147,6 +148,7 @@
     <div class="card-footer d-flex gap-2 justify-content-end">
       <button type="button" class="btn btn-secondary btn-sm"
               onclick="document.getElementById('modal-usun').style.display='none'">Anuluj</button>
+      {# Prawdziwe usunięcie następuje dopiero po kliknięciu „Usuń” w tym oknie #}
       <form method="post" action="{% url 'stanowiska:usun' stanowisko.pk %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-danger btn-sm">Usuń</button>

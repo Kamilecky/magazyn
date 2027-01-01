@@ -341,14 +341,17 @@
 {% endblock %}
 
 {% block extra_js %}
+{# Dane do okienek z serwera, wstawione do strony w bezpieczny sposób (json_script) #}
 {{ modal_data|json_script:"modal-data-json" }}
 {{ worker_data|json_script:"worker-data-json" }}
 {{ dzial_data|json_script:"dzial-data-json" }}
 <script>
+// Włącza dymki z podpowiedziami
 document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
   new bootstrap.Tooltip(el);
 });
 
+// Dane okienek: czynności, osoby i działy
 const MODAL_DATA  = JSON.parse(document.getElementById('modal-data-json').textContent);
 const WORKER_DATA = JSON.parse(document.getElementById('worker-data-json').textContent);
 const DZIAL_DATA  = JSON.parse(document.getElementById('dzial-data-json').textContent);
@@ -359,17 +362,20 @@ const aktModal    = new bootstrap.Modal(document.getElementById('aktModal'));
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, z => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
 }
+// Kolor etykiety zależny od litery zmiany: A zielony, B niebieski, C czerwony
 function _zgCls(zg) {
   if (!zg) return 'bg-secondary';
   const l = zg[0].toUpperCase();
   return l==='A'?'bg-success':l==='B'?'bg-primary':l==='C'?'bg-danger':'bg-secondary';
 }
+// Jedna sekcja okienka: ikona, tytuł i treść
 function _sec(icon, label, body) {
   return `<div class="mb-3">
     <div class="text-uppercase fw-semibold text-muted mb-2" style="font-size:.68rem;letter-spacing:.05em">
       <i class="bi bi-${icon} me-1"></i>${label}
     </div>${body}</div>`;
 }
+// Lista czynności: zielona jest w bazie, czerwonej w bazie nie ma
 function _czHtml(czynnosci) {
   if (!czynnosci || !czynnosci.length) return '<span class="text-muted small fst-italic">Brak danych</span>';
   return '<div class="d-flex flex-wrap gap-1">'
@@ -378,6 +384,7 @@ function _czHtml(czynnosci) {
       ).join('')
     + '</div>';
 }
+// Lista najlepszych kompetencji osoby
 function _kompHtml(top_komp) {
   if (!top_komp || !top_komp.length) return '<span class="text-muted small fst-italic">Brak kompetencji</span>';
   return '<div class="d-flex flex-wrap gap-1">'
@@ -386,6 +393,7 @@ function _kompHtml(top_komp) {
       ).join('')
     + '</div>';
 }
+// Miejsca osoby w rankingach grup procesowych
 function _rankHtml(group_rankings) {
   if (!group_rankings || !group_rankings.length)
     return '<span class="text-muted small fst-italic">Brak w rankingu grup procesowych</span>';
@@ -400,6 +408,7 @@ function _rankHtml(group_rankings) {
       ).join('')
     + '</div>';
 }
+// Wstawia tytuł i treść do okienka, a potem je otwiera
 function _showModal(title, subtitle, bodyHTML) {
   document.getElementById('aktModalTitle').textContent = title;
   document.getElementById('aktModalSubtitle').textContent = subtitle || '';

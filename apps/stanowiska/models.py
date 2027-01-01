@@ -4,6 +4,8 @@
 # Co robi: opisuje stanowisko magazynowe (wymagany wysiłek, dźwiganie, liczba miejsc).
 # Warto wiedzieć: algorytm przydziału nie korzysta z tego katalogu. Pracuje na
 # czynnościach z planu Excel (model Aktywnosc w apps/pracownicy/models.py).
+# Powtarza się w każdej tabeli: class Meta ustala nazwę w panelu /admin/, kolejność i zakaz
+# powtórzeń, a __str__ mówi, jak wpis przedstawia się na listach.
 # ==============================================================================
 
 from django.db import models

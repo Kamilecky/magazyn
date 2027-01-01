@@ -21,6 +21,7 @@ from .models import KolumnaAPT, PlanDzienny, Pracownik, PracownikAPT
 IMPORTY = ('import_pracownicy', 'import_pracownicy_apt', 'import_plan_zmianowy')
 
 
+# Tworzy konto testowe. Bez podanej roli powstaje konto bez uprawnień
 def _konto(nazwa, rola=None):
     user = User.objects.create_user(username=nazwa, password='haslo-testowe')
     if rola:
@@ -28,7 +29,9 @@ def _konto(nazwa, rola=None):
     return user
 
 
+# Import: podstawione pliki i błędy w połowie pracy
 class ImportBezpieczenstwoTestCase(TestCase):
+    # Przygotowanie przed każdym testem: osobny folder tymczasowy zamiast prawdziwego i zalogowane konto HR
     def setUp(self):
         katalog = tempfile.TemporaryDirectory()
         self.addCleanup(katalog.cleanup)
@@ -39,10 +42,13 @@ class ImportBezpieczenstwoTestCase(TestCase):
         self.addCleanup(ustawienia.disable)
         self.client.force_login(_konto('hr', 'hr'))
 
+    # Udaje kliknięcie przycisku „Zatwierdź” na wybranym ekranie importu
     def _zatwierdz(self, widok, tmp_uuid):
         return self.client.post(reverse(f'import_danych:{widok}'),
                                 {'action': 'confirm', 'tmp_uuid': tmp_uuid}, secure=True)
 
+    # Atak: zamiast numeru podglądu ktoś wpisuje ścieżkę do innego pliku.
+    # Plik „ofiara.json” musi przetrwać każdą próbę
     def test_import_nie_siega_poza_katalog_tmp(self):
         ofiara = self.baza / 'ofiara.json'
         ofiara.write_text('{}', encoding='utf-8')
@@ -52,17 +58,20 @@ class ImportBezpieczenstwoTestCase(TestCase):
                     self.assertEqual(self._zatwierdz(widok, wartosc).status_code, 302)
                     self.assertTrue(ofiara.exists())
 
+    # Zapisuje gotowy podgląd importu, tak jakby użytkownik wgrał plik
     def _podglad(self, dane):
         numer = '12345678-1234-4234-8234-123456789abc'
         (self.baza / 'tmp' / f'{numer}.json').write_text(json.dumps(dane), encoding='utf-8')
         return numer
 
+    # Import kasuje starą listę i wpisuje nową. Gdy nowa jest błędna, stara musi zostać
     def test_blad_importu_nie_kasuje_pracownikow(self):
         Pracownik.objects.create(imie='Jan', nazwisko='Dotychczasowy')
         numer = self._podglad({'pracownicy': [{'imie': None, 'nazwisko': 'X'}], 'absencje': [], 'stats': {}})
         self._zatwierdz('import_pracownicy', numer)
         self.assertEqual(list(Pracownik.objects.values_list('nazwisko', flat=True)), ['Dotychczasowy'])
 
+    # To samo dla pracowników agencyjnych
     def test_blad_importu_nie_kasuje_apt(self):
         PracownikAPT.objects.create(imie='Ola', nazwisko='Dotychczasowa', nazwa_agencji='X')
         numer = self._podglad({'pracownicy_apt': [
@@ -70,11 +79,13 @@ class ImportBezpieczenstwoTestCase(TestCase):
         self._zatwierdz('import_pracownicy_apt', numer)
         self.assertEqual(list(PracownikAPT.objects.values_list('nazwisko', flat=True)), ['Dotychczasowa'])
 
+    # Błędny plan nie może zostawić po sobie pustego wpisu na liście planów
     def test_blad_importu_planu_nie_zostawia_pustego_planu(self):
         numer = self._podglad({'stats': {'nazwa_pliku': 'p.xlsx'}, 'wiersze': [{'zly': 'wiersz'}]})
         self._zatwierdz('import_plan_zmianowy', numer)
         self.assertFalse(PlanDzienny.objects.exists())
 
+    # Zabezpieczenia nie mogą przeszkadzać w zwykłym imporcie
     def test_poprawny_import_nadal_dziala(self):
         numer = self._podglad({'pracownicy': [{'imie': 'Ewa', 'nazwisko': 'Nowa'}], 'absencje': [],
                                'stats': {'total_pracownikow': 1, 'total_kompetencji': 0, 'total_absencji': 0}})
@@ -82,17 +93,21 @@ class ImportBezpieczenstwoTestCase(TestCase):
         self.assertEqual(Pracownik.objects.get().nazwisko, 'Nowa')
         self.assertFalse(any((self.baza / 'tmp').iterdir()))  # podgląd posprzątany
 
+    # Opis kolumny APT wpisany na ekranie zapisuje się w bazie
     def test_zapis_mapowania_kolumn_apt(self):
         self.client.post(reverse('import_danych:import_pracownicy_apt'),
                          {'action': 'save_mapping', 'kolumna_1': 'Outbound'}, secure=True)
         self.assertEqual(KolumnaAPT.objects.get().nazwa_dzialu, 'Outbound')
 
 
+# Kto widzi strony z danymi
 class DostepBezRoliTestCase(TestCase):
+    # Przygotowanie przed każdym testem: przykładowy plan i pracownik
     def setUp(self):
         self.plan = PlanDzienny.objects.create(nazwa_pliku='p.xlsx')
         self.pracownik = Pracownik.objects.create(imie='Jan', nazwisko='Test')
 
+    # Lista sprawdzanych stron. Nową stronę z danymi warto dopisać tutaj
     def _adresy(self):
         return [
             reverse('pracownicy:lista'), reverse('pracownicy:plany_lista'),
@@ -106,17 +121,20 @@ class DostepBezRoliTestCase(TestCase):
             reverse('przydzialy:dashboard'),
         ]
 
+    # Samo zalogowanie nie wystarcza, potrzebna jest rola
     def test_konto_bez_roli_dostaje_403(self):
         self.client.force_login(_konto('bez-roli'))
         for adres in self._adresy():
             with self.subTest(adres=adres):
                 self.assertEqual(self.client.get(adres, secure=True).status_code, 403)
 
+    # Bez logowania każda z tych stron odsyła do logowania
     def test_niezalogowany_trafia_na_logowanie(self):
         for adres in self._adresy():
             with self.subTest(adres=adres):
                 self.assertIn('/konta/login/', self.client.get(adres, secure=True)['Location'])
 
+    # HR, kierownik i administrator normalnie otwierają listy (200 = strona działa)
     def test_role_maja_dostep(self):
         for rola in ('hr', 'kierownik', 'admin'):
             klient = Client()
@@ -126,7 +144,9 @@ class DostepBezRoliTestCase(TestCase):
                     self.assertEqual(klient.get(reverse(nazwa), secure=True).status_code, 200)
 
 
+# Excel mógłby wykonać tekst zaczynający się od „=” jako formułę
 class ExcelFormulyTestCase(TestCase):
+    # Złośliwy tekst w nazwisku ma pozostać zwykłym tekstem w pobranym pliku
     def test_nazwisko_nie_staje_sie_formula(self):
         zle = '=HYPERLINK("http://zly.example","kliknij")'
         osoba = {'pk': 1, 'imie': zle, 'nazwisko': zle, 'zmiana_grupa': zle, 'wynik': 5, 'apt': False}
@@ -145,11 +165,15 @@ class ExcelFormulyTestCase(TestCase):
         self.assertEqual(wb['Przydział']['D2'].value, zle)  # treść się nie zmienia
 
 
+# Blokada po 5 błędnych hasłach
 class BlokadaLogowaniaTestCase(TestCase):
+    # Próbuje się zalogować z podanego adresu IP i zwraca kod odpowiedzi
     def _loguj(self, nazwa, haslo, ip):
         return Client().post(reverse('login'), {'username': nazwa, 'password': haslo},
                              secure=True, REMOTE_ADDR=ip).status_code
 
+    # Atakowane konto jest zablokowane (429) nawet z dobrym hasłem i z nowego adresu,
+    # a druga osoba loguje się normalnie (302)
     def test_blokada_dotyczy_konta_a_nie_calego_biura(self):
         _konto('anna', 'hr')
         _konto('piotr', 'hr')

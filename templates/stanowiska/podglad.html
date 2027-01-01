@@ -12,6 +12,7 @@
   </div>
 </div>
 
+<!-- Po lewej wymagania stanowiska, po prawej jego obsada -->
 <div class="row g-3 mb-3">
   <div class="col-md-5">
     <div class="card h-100">
@@ -51,6 +52,7 @@
   </div>
 </div>
 
+<!-- Opis, tylko jeśli został wpisany -->
 {% if stanowisko.opis %}
 <div class="card mb-3">
   <div class="card-header fw-bold">Opis</div>
@@ -58,6 +60,7 @@
 </div>
 {% endif %}
 
+<!-- Osoby na tym stanowisku -->
 <div class="card mb-3">
   <div class="card-header d-flex justify-content-between align-items-center">
     <span class="fw-bold"><i class="bi bi-people-fill me-2"></i>Dopasowani pracownicy</span>

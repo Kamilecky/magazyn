@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Wejście dla serwera WWW (ASGI)
+# ------------------------------------------------------------------------------
+# Co robi: to samo co wsgi.py, ale dla serwerów asynchronicznych (np. czat na żywo).
+# Aplikacja nie ma dziś takich funkcji. Plik wygenerowało Django.
+# ==============================================================================
+
 """
 ASGI config for config project.
 

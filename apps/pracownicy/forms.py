@@ -9,6 +9,7 @@
 from django import forms
 
 
+# Jeden plik z planem dnia
 class ImportPlanZmianowego(forms.Form):
     plik = forms.FileField(
         label='Plik planu (.xlsx)',
@@ -16,6 +17,7 @@ class ImportPlanZmianowego(forms.Form):
     )
 
 
+# Dwa pliki o pracownikach etatowych. Każdy z osobna jest opcjonalny
 class ImportPracownikow(forms.Form):
     plik_kompetencje = forms.FileField(
         required=False,
@@ -28,6 +30,7 @@ class ImportPracownikow(forms.Form):
         help_text='Struktura___Grafik___Absencje_NEW.xlsx — arkusze per dział z grafikiem i absencjami.',
     )
 
+    # Dodatkowa kontrola: trzeba wybrać przynajmniej jeden z dwóch plików
     def clean(self):
         cleaned = super().clean()
         if not cleaned.get('plik_kompetencje') and not cleaned.get('plik_struktura'):
@@ -35,6 +38,7 @@ class ImportPracownikow(forms.Form):
         return cleaned
 
 
+# Jeden plik z pracownikami agencyjnymi
 class ImportPracownikowAPT(forms.Form):
     plik = forms.FileField(
         label='Plik pracowników APT (.xlsx)',

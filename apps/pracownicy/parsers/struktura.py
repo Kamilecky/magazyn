@@ -19,6 +19,8 @@ Struktura:
 from datetime import date, datetime
 import openpyxl
 
+from .laczenie import norm_nr, polacz_osoby
+
 # Mapowanie nazwy arkusza na dział — obsługuje warianty nazw (IB/IN oba = Inbound)
 ARKUSZE_DZIALY = {
     'Struktura IN': 'Inbound',
@@ -54,6 +56,7 @@ _NAGLOWKI_NORM = {
 DOMYSLNE_TYPY_ABSENCJI = {'Nieobecny'}
 
 
+# Zamienia komórkę na tekst bez zbędnych spacji, a pustą komórkę na pusty tekst
 def _safe_str(val) -> str:
     return str(val).strip() if val is not None else ''
 
@@ -86,9 +89,15 @@ def _try_parse_date(val) -> str | None:
     return None
 
 
-def parsuj_strukture(plik) -> tuple[list[dict], list[dict], list[str]]:
+# Ta sama osoba w kilku miejscach: późniejsze dane nadpisują wcześniejsze, absencje się sumują
+def _scal(a: dict, b: dict) -> dict:
+    return {**a, **b, 'absencje': a['absencje'] + b['absencje']}
+
+
+def parsuj_strukture(plik) -> tuple[list[dict], list[str]]:
     """
-    Zwraca (pracownicy_list, absencje_list, ostrzezenia).
+    Zwraca (pracownicy_list, ostrzezenia). Każdy pracownik ma 'absencje': [{'data', 'typ'}].
+    Absencje są zapisane przy osobie, a nie pod nazwiskiem, żeby nie pomylić imienników.
     """
     wb = openpyxl.load_workbook(plik, data_only=True)
 
@@ -101,8 +110,7 @@ def parsuj_strukture(plik) -> tuple[list[dict], list[dict], list[str]]:
             if val and isinstance(val, str) and val.strip():
                 typy_absencji.add(val.strip())
 
-    all_pracownicy: dict[tuple, dict] = {}
-    all_absencje: list[dict] = []
+    all_pracownicy: list[dict] = []
     ostrzezenia: list[str] = []
 
     # Przetwarzaj tylko arkusze ze strukturą (IB/OB/FF/PR/ZW)
@@ -112,24 +120,33 @@ def parsuj_strukture(plik) -> tuple[list[dict], list[dict], list[str]]:
             'Nie znaleziono żadnego arkusza struktury '
             '(oczekiwano: Struktura IB / OB / FF / PR / ZW).'
         )
-        return [], [], ostrzezenia
+        return [], ostrzezenia
 
     for sheet_name in dostepne_arkusze:
         ws = wb[sheet_name]
-        p, a, o = _parsuj_arkusz(ws, sheet_name, typy_absencji)
+        p, o = _parsuj_arkusz(ws, sheet_name, typy_absencji)
         # Dane z późniejszych arkuszy nadpisują wcześniejsze (ten sam pracownik w wielu działach)
-        for key, data in p.items():
-            all_pracownicy[key] = {**all_pracownicy.get(key, {}), **data}
-        all_absencje.extend(a)
+        # Bez numeru nie ma pewności, czy to jedna osoba, czy imiennicy z dwóch działów
+        def scal(a, b):
+            if not (norm_nr(a.get('nr_ewidencyjny')) and norm_nr(b.get('nr_ewidencyjny'))):
+                ostrzezenia.append(
+                    f'{b["nazwisko"]} {b["imie"]}: wpis w arkuszach „{a["_sheet"]}” i „{b["_sheet"]}” '
+                    f'połączono w jedną osobę. Jeśli to dwie osoby, uzupełnij w pliku numery ewidencyjne.'
+                )
+            return _scal(a, b)
+
+        all_pracownicy = polacz_osoby(all_pracownicy, p, scal, ten_sam_plik=True)
         ostrzezenia.extend(o)
 
-    return list(all_pracownicy.values()), all_absencje, ostrzezenia
+    return all_pracownicy, ostrzezenia
 
 
-def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[dict, list, list]:
+# Czyta jeden arkusz działu: dane osób oraz kalendarz, z którego wybiera nieobecności.
+# Zwraca dwie rzeczy: pracowników (razem z ich absencjami) i ostrzeżenia
+def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[list[dict], list]:
     rows = list(ws.iter_rows(values_only=True))
     if len(rows) < 7:
-        return {}, [], [f'Arkusz {sheet_name}: zbyt mało wierszy']
+        return [], [f'Arkusz {sheet_name}: zbyt mało wierszy']
 
     # Wiersz 6 (0-indexed: 5) = nagłówki kolumn pracownika i kolumny dat
     header_row = rows[5]
@@ -152,13 +169,13 @@ def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[dict, list,
                 date_cols[i] = d
 
     if 'nazwisko' not in col_indices or 'imie' not in col_indices:
-        return {}, [], [f'Arkusz {sheet_name}: brak kolumn Nazwisko/Imię w nagłówku']
+        return [], [f'Arkusz {sheet_name}: brak kolumn Nazwisko/Imię w nagłówku']
 
     nazwisko_i = col_indices['nazwisko']
     imie_i = col_indices['imie']
 
-    pracownicy: dict[tuple, dict] = {}
-    absencje: list[dict] = []
+    pracownicy: list[dict] = []
+    po_numerze: dict[tuple, int] = {}  # (nazwisko, imię, numer) → miejsce osoby na liście
 
     # Dane pracowników od wiersza 7 (0-indexed: 6)
     for row in rows[6:]:
@@ -173,8 +190,7 @@ def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[dict, list,
         if not nazwisko or not imie:
             continue
 
-        key = (nazwisko, imie)
-        p_data: dict = {'nazwisko': nazwisko, 'imie': imie}
+        p_data: dict = {'nazwisko': nazwisko, 'imie': imie, 'absencje': []}
         # Wypełnij pola pracownika ze zmapowanych kolumn
         for field, ci in col_indices.items():
             if ci < len(row) and row[ci] is not None:
@@ -188,7 +204,6 @@ def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[dict, list,
             p_data['dzial'] = ARKUSZE_DZIALY.get(sheet_name, '')
         # Zapisz nazwę arkusza — używana jako pole "sektor" w wynikach przydziału
         p_data['_sheet'] = sheet_name
-        pracownicy[key] = p_data
 
         # Sprawdź kolumny dat — jeśli wartość komórki to typ absencji → zapisz nieobecność
         for ci, data_iso in date_cols.items():
@@ -200,10 +215,16 @@ def _parsuj_arkusz(ws, sheet_name: str, typy_absencji: set) -> tuple[dict, list,
             cell_str = _safe_str(cell)
             # Tylko wartości ze słownika typów absencji są traktowane jako nieobecność
             if cell_str in typy_absencji:
-                absencje.append({
-                    'pracownik_klucz': f'{nazwisko}|{imie}',
-                    'data': data_iso,
-                    'typ': cell_str,
-                })
+                p_data['absencje'].append({'data': data_iso, 'typ': cell_str})
 
-    return pracownicy, absencje, []
+        # Ten sam numer = ta sama osoba w kolejnym wierszu. Bez numeru wiersz to nowa osoba
+        nr = norm_nr(p_data.get('nr_ewidencyjny'))
+        klucz = (nazwisko, imie, nr)
+        if nr and klucz in po_numerze:
+            i = po_numerze[klucz]
+            pracownicy[i] = _scal(pracownicy[i], p_data)
+        else:
+            po_numerze[klucz] = len(pracownicy)
+            pracownicy.append(p_data)
+
+    return pracownicy, []

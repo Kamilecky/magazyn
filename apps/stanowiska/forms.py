@@ -9,7 +9,9 @@ from django import forms
 from .models import Stanowisko
 
 
+# Pola formularza powstają na podstawie tabeli Stanowisko
 class StanowiskoForm(forms.ModelForm):
+    # fields to pola pokazywane na ekranie, a widgets to ich wygląd (klasy Bootstrap)
     class Meta:
         model = Stanowisko
         fields = [

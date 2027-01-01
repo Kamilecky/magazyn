@@ -104,7 +104,7 @@ Link: **Import planu zmianowego** w sekcji „Import danych".
 
 Link: **Import pracowników** w sekcji „Import danych".
 
-**Obsługiwane pliki (oba opcjonalne, najlepiej obydwa razem):**
+**Wymagane pliki (zawsze oba razem):**
 
 | Plik | Zawartość |
 |---|---|
@@ -114,8 +114,8 @@ Link: **Import pracowników** w sekcji „Import danych".
 > **Ważne:** Plik Struktury może zawierać zarówno pracowników etatowych (arkusze `Struktura IN/OB/FF/ZW/PR`) jak i agencyjnych (ci z polem `departament = APT 1/2/3/4`). System rozróżnia ich po tym polu — agencyjni są obsługiwani osobno w algorytmie przydziału.
 
 Przebieg:
-1. Wybierz jeden lub oba pliki.
-2. Kliknij **Wgraj i podejrzyj** → podgląd z liczbą pracowników, kompetencji, absencji.
+1. Wybierz oba pliki. Import tylko jednego jest zablokowany, bo skasowałby dane z drugiego.
+2. Kliknij **Wgraj i podejrzyj** → podgląd z liczbą pracowników, kompetencji i absencji oraz porównaniem z obecną bazą. Przeczytaj ostrzeżenia: informują m.in. o dużym spadku liczb, osobach z jednego pliku, nieznanym departamencie i powtórzonych nazwiskach.
 3. Kliknij **Zatwierdź** — poprzednia lista pracowników zostanie **całkowicie zastąpiona**.
 
 ---
@@ -260,7 +260,9 @@ Plik KOMPETENCJE może zawierać pracowników agencyjnych z `departament = APT 1
 
 ### Po imporcie zniknęli poprzedni pracownicy
 
-Każdy import pracowników zastępuje **całą** listę. Nie ma mechanizmu scalania. Jeśli chcesz zachować dane z dwóch plików jednocześnie, wgraj oba w ramach jednego importu (pola KOMPETENCJE + Struktura).
+Każdy import pracowników zastępuje **całą** listę. Dlatego oba pliki (KOMPETENCJE i Struktura) trzeba wgrać w jednym imporcie.
+
+Dwie osoby o tym samym imieniu i nazwisku są zapisywane osobno. System łączy ich dane z obu plików po numerze ewidencyjnym, potem po dacie zatrudnienia, zmianie i dziale. Bez numeru dopasowanie może być błędne, więc sprawdź takie osoby po imporcie.
 
 ### Błąd przy wgrywaniu pliku
 

@@ -5,6 +5,8 @@
 # albo kierownik. Rola decyduje, co wolno zrobić. Sprawdza to plik decorators.py.
 # Haseł nie obsługujemy sami, robi to Django i przechowuje je w postaci zaszyfrowanego
 # skrótu, a nie zwykłego tekstu.
+# Powtarza się w każdej tabeli: class Meta ustala nazwę w panelu /admin/, kolejność i zakaz
+# powtórzeń, a __str__ mówi, jak wpis przedstawia się na listach.
 # ==============================================================================
 
 from django.db import models

@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Zmiana w bazie danych nr 0001
+# ------------------------------------------------------------------------------
+# Tworzy pierwszą wersję tabeli Pracownik. Imię i nazwisko nie mogły się wtedy powtarzać.
+# Migracje to historia zmian w tabelach. Wykonanych już plików się nie edytuje.
+# ==============================================================================
+
 from django.db import migrations, models
 
 

@@ -10,6 +10,7 @@
 </div>
 
 <div class="row g-3">
+  {# Jedna karta na każde stanowisko #}
   {% for d in dane %}
   <div class="col-md-6 col-xl-4">
     <div class="card h-100">
@@ -27,10 +28,12 @@
             <small class="text-muted">Obsada: {{ d.aktualnie }} / {{ d.stanowisko.max_pracownikow }}</small>
             <small class="fw-bold text-{{ d.kolor }}">{{ d.proc }}%</small>
           </div>
+          {# Pasek zapełnienia, kolor i procent wylicza widok #}
           <div class="progress" style="height:10px">
             <div class="progress-bar bg-{{ d.kolor }}" style="width:{{ d.proc }}%"></div>
           </div>
         </div>
+        {# Wymagania fizyczne #}
         <table class="table table-sm table-borderless mb-0 small">
           <tr>
             <td class="text-muted">Siła:</td>
@@ -51,6 +54,7 @@
             <td>{% if d.stanowisko.praca_na_zewnatrz %}Tak{% else %}Nie{% endif %}</td>
           </tr>
         </table>
+        {# Etykiety warunków pracy, pokazane tylko te, które dotyczą stanowiska #}
         <div class="mt-2 d-flex flex-wrap gap-1">
           {% if d.stanowisko.praca_stojaca %}<span class="badge bg-light text-dark border">Praca stojąca</span>{% endif %}
           {% if d.stanowisko.praca_przy_monitorze %}<span class="badge bg-light text-dark border">Monitor</span>{% endif %}
@@ -62,6 +66,7 @@
       </div>
     </div>
   </div>
+  {# Komunikat, gdy katalog jest pusty #}
   {% empty %}
   <div class="col-12"><div class="alert alert-secondary">Brak stanowisk.</div></div>
   {% endfor %}

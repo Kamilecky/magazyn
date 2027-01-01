@@ -77,10 +77,21 @@ def _dzialy_match(dzial_p: str, dzial_a: str) -> bool:
     return bool(a and b and (a in b or b in a))
 
 
+# Ujednolica kod departamentu z Excela: "OB.", " ob" i "OB" to ten sam kod
+def _kod_departamentu(departament: str) -> str:
+    return (departament or '').strip().rstrip('. ').upper()
+
+
+# Czy system zna ten kod. Pusty kod i agencje (APT 1-4) są poprawne, choć nie mają działu w planie
+def _znany_departament(departament: str) -> bool:
+    kod = _kod_departamentu(departament)
+    return not kod or kod.startswith('APT') or kod in _DEPT_KEYWORDS
+
+
 # Sprawdza czy kod departamentu (IN/OB/FF/ZW/PR) odpowiada nazwie działu z planu
 def _dept_matches_akt(departament: str, dzial_a: str) -> bool:
     """Dopasuj kod departamentu (IN/OB/FF/ZW/PR) do nazwy działu z planu."""
-    keywords = _DEPT_KEYWORDS.get(departament.strip().upper(), [])
+    keywords = _DEPT_KEYWORDS.get(_kod_departamentu(departament), [])
     z = _norm(dzial_a)
     return bool(z and any(kw in z or z.startswith(kw) for kw in keywords))
 
@@ -365,12 +376,12 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
         # w _rozwiaz_bucket, priorytet działowy nie daje żadnej dodatkowej przewagi w grafie.
         eligible_priority = [
             p.pk for p in pracownicy
-            if przydzial_flow.pasuje_zmiana(p, litera) and p.departament.upper() in _PRIORITY_DEPTS
+            if przydzial_flow.pasuje_zmiana(p, litera) and _kod_departamentu(p.departament) in _PRIORITY_DEPTS
             and p.pk not in nieobecni_pks
         ]
         eligible_others = [
             p.pk for p in pracownicy
-            if przydzial_flow.pasuje_zmiana(p, litera) and p.departament.upper() not in _PRIORITY_DEPTS
+            if przydzial_flow.pasuje_zmiana(p, litera) and _kod_departamentu(p.departament) not in _PRIORITY_DEPTS
             and p.pk not in nieobecni_pks
         ]
         eligible_etat_pks = eligible_priority + eligible_others

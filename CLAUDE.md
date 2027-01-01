@@ -30,7 +30,7 @@ python -c "import sys,os; sys.path.insert(0,'c:/...path.../magazyn'); os.environ
 
 **Two venvs exist for this project**: `magazyn\.venv` and a shared `myvenv` one level up (`My_Django_Projects\myvenv`). Confirm which one the dev server/IDE actually uses before installing a new dependency into only one of them — `pip install` silently succeeding in the wrong venv is a real failure mode here (hit in practice: `networkx` installed only into `.venv`, dev server ran under `myvenv` and crashed with `ModuleNotFoundError` on startup).
 
-Test suite exists for `apps/pracownicy` (`tests.py`, ~20 tests covering the assignment engine). Verify changes by loading the page in the browser at `http://127.0.0.1:8000/`.
+Test suite exists for `apps/pracownicy` (`tests.py` — assignment engine, `tests_bezpieczenstwo.py` — security, `tests_import.py` — worker import from generated .xlsx). Verify changes by loading the page in the browser at `http://127.0.0.1:8000/`.
 
 ## Architecture
 
@@ -178,7 +178,7 @@ JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via
 
 ## Key model gotchas
 
-- **`Pracownik` import is destructive**: every import calls `Pracownik.objects.all().delete()` then `bulk_create`. Always warn before importing workers.
+- **`Pracownik` import is destructive**: every import calls `Pracownik.objects.all().delete()` then `bulk_create`. Always warn before importing workers. Both Excel files are required (one alone would wipe the other's data). Same-name people are separate records: match through `parsers/laczenie.py`, never by a `(nazwisko, imie)` dict.
 - **`PrzydzialDzienny.dane`** keys: outer key = zmiana string — `"1"`/`"2"`/`"3"` (real shifts), `"4"` (shift D/PRASA-KDR, only present if any D-shift worker exists), `"0"` (leftover "bez zmiany" workers with no match at all, fillers-only). Inner keys = `str(akt_pk)` or `"__fillers__"`. An optional top-level `"__ostrzezenia_dzialow__"` key (list of strings) holds P2 fuzzy-match review warnings (ratio in [0.70, 0.85)) when any occurred.
 - **`KonfiguracjaZmian.pobierz()`** — singleton via `get_or_create(pk=1)`. Don't create additional instances.
 - **`Aktywnosc` unique_together `('nazwa', 'dzial')`** — same activity name can appear in multiple działy.

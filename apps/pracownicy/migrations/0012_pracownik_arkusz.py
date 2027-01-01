@@ -1,3 +1,11 @@
+# ==============================================================================
+# DLA MANAGERA | Zmiana w bazie danych nr 0012
+# ------------------------------------------------------------------------------
+# Dodaje do pracownika nazwę arkusza Excela, z którego pochodzi.
+# Na jej podstawie działają zakładki na liście pracowników.
+# Migracje to historia zmian w tabelach. Wykonanych już plików się nie edytuje.
+# ==============================================================================
+
 from django.db import migrations, models
 
 

@@ -21,9 +21,11 @@
       <h4 class="mt-2 fw-bold">System Magazynowy</h4>
       <p class="text-muted small">Zarządzanie rekrutacją do magazynu</p>
     </div>
+    {# Komunikat o błędnym loginie lub haśle #}
     {% if form.non_field_errors %}
     <div class="alert alert-danger">{{ form.non_field_errors }}</div>
     {% endif %}
+    {# Formularz logowania. csrf_token chroni przed wysłaniem go z obcej strony #}
     <form method="post">
       {% csrf_token %}
       <div class="mb-3">

@@ -36,6 +36,7 @@
       <input type="hidden" name="action" value="save_mapping">
       {% if workflow %}<input type="hidden" name="workflow" value="1">{% endif %}
       <div class="row g-2">
+        {# Jedno pole tekstowe na każdą kolumnę 1–14 #}
         {% for i in numery_kolumn %}
         <div class="col-md-6 col-lg-4">
           <div class="input-group input-group-sm">
@@ -54,6 +55,7 @@
   </div>
 </div>
 
+{# tmp_uuid to numer podglądu. Gdy go nie ma, pokazujemy wybór pliku, a gdy jest, podgląd danych #}
 {% if not tmp_uuid %}
 <!-- ═══ Sekcja 2: Upload ═══ -->
 <div class="row justify-content-center">
@@ -126,6 +128,7 @@
   </div>
 </div>
 
+<!-- Uwagi znalezione przy czytaniu pliku -->
 {% if ostrzezenia %}
 <div class="alert alert-warning small">
   <strong>Ostrzeżenia:</strong>
@@ -133,9 +136,11 @@
 </div>
 {% endif %}
 
+<!-- Zatwierdź albo wróć -->
 <div class="d-flex gap-2">
   <form method="post">
     {% csrf_token %}
+    {# action mówi serwerowi, który przycisk kliknięto. tmp_uuid to numer zapisanego podglądu #}
     <input type="hidden" name="action" value="confirm">
     <input type="hidden" name="tmp_uuid" value="{{ tmp_uuid }}">
     {% if workflow %}<input type="hidden" name="workflow" value="1">{% endif %}
@@ -152,6 +157,7 @@
 
 {% block extra_js %}
 <script>
+// Po wysłaniu pliku pokazuje kółko ładowania i blokuje przycisk, żeby nie wysłać pliku dwa razy
 document.getElementById('uploadForm')?.addEventListener('submit', function () {
   document.getElementById('spinner').style.display = 'inline-block';
   document.getElementById('searchIcon').style.display = 'none';

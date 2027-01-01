@@ -1,7 +1,14 @@
+# Podstawa aplikacji: strony, logowanie, baza danych
 Django==5.2.20
+# Odczyt ustawień i haseł z pliku .env
 django-environ==0.11.2
+# Blokada logowania po wielu błędnych hasłach
 django-axes==8.3.1
+# Odczyt i zapis plików Excel
 openpyxl==3.1.5
+# Podawanie plików statycznych (style, skrypty) na serwerze
 whitenoise==6.12.0
+# Algorytm przydziału pracowników (najtańszy przepływ w sieci)
 networkx==3.4.2
+# Biblioteka pomocnicza Django, wersja wpisana ze względów bezpieczeństwa
 sqlparse==0.6.1

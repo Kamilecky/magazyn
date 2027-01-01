@@ -6,7 +6,7 @@
 #     python manage.py test
 # Jak czytać: nazwa testu opisuje regułę, a linie self.assert... mówią, jaki wynik jest
 # poprawny. Testy działają na osobnej, tymczasowej bazie, nie na prawdziwych danych.
-# Zakres: testy obejmują przydział i uprawnienia, a nie obejmują importu z Excela.
+# Zakres: testy obejmują przydział i uprawnienia, a import z Excela sprawdza tests_import.py.
 # ==============================================================================
 
 from django.test import TestCase
@@ -32,22 +32,27 @@ from .views import _wykonaj_przydzial
 
 # ── Testy jednostkowe (bez bazy) — semantyka P1/P2/P3 ─────────────────────────
 
+# P1: czy osoba pracuje na danej zmianie
 class PasujeZmianaTestCase(TestCase):
+    # Osoba ze zmiany A pasuje do A, a nie pasuje do B
     def test_dokladne_dopasowanie_pola_zmiana(self):
         p = Pracownik(zmiana='A', zmiana_grupa='')
         self.assertTrue(pasuje_zmiana(p, 'A'))
         self.assertFalse(pasuje_zmiana(p, 'B'))
 
+    # Gdy pole „zmiana” jest puste, liczy się pierwsza litera grupy, np. „A-1” → A
     def test_fallback_na_pierwsza_litere_zmiana_grupa(self):
         p = Pracownik(zmiana='', zmiana_grupa='A-1')
         self.assertTrue(pasuje_zmiana(p, 'A'))
         self.assertFalse(pasuje_zmiana(p, 'B'))
 
+    # Bez zmiany i bez grupy osoba nie pasuje do żadnej litery
     def test_pracownik_bez_zmiany_nie_pasuje_do_zadnej_litery(self):
         p = Pracownik(zmiana='', zmiana_grupa='')
         self.assertFalse(pasuje_zmiana(p, 'A'))
         self.assertFalse(pasuje_zmiana(p, 'D'))
 
+    # Pracownicy agencyjni mają tylko grupę, więc zmianę odczytujemy z niej
     def test_apt_pasuje_zmiana(self):
         apt = PracownikAPT(grupa='B-2')
         self.assertTrue(apt_pasuje_zmiana(apt, 'B'))
@@ -55,18 +60,23 @@ class PasujeZmianaTestCase(TestCase):
         self.assertFalse(apt_pasuje_zmiana(PracownikAPT(grupa=''), 'A'))
 
 
+# P2: porównywanie nazw działów, które w plikach bywają zapisane różnie
 class DzialyFuzzyMatchTestCase(TestCase):
+    # Jedna nazwa zawiera się w drugiej → ten sam dział
     def test_substring_dopasowanie(self):
         matched, ratio, metoda = dzialy_fuzzy_match('Outbound', 'Dział Outbound')
         self.assertTrue(matched)
         self.assertEqual(metoda, 'substring')
 
+    # Drobna różnica w pisowni (podobieństwo od 0,85) → ten sam dział
     def test_fuzzy_powyzej_progu_akceptacji(self):
         matched, ratio, metoda = dzialy_fuzzy_match('Kompletacja Retail', 'Kompletacje Retail')
         self.assertTrue(matched)
         self.assertEqual(metoda, 'fuzzy')
         self.assertGreaterEqual(ratio, 0.85)
 
+    # Podobieństwo od 0,70 do 0,85 jest niepewne: system nie łączy działów,
+    # ale zapisuje ostrzeżenie, żeby sprawdził je człowiek
     def test_strefa_niepewnosci_loguje_ostrzezenie_i_nie_dopasowuje(self):
         with self.assertLogs('apps.pracownicy.przydzial_flow', level='WARNING') as logi:
             matched, ratio, metoda = dzialy_fuzzy_match('Dzial Kompletacji', 'kompletacja')
@@ -75,19 +85,23 @@ class DzialyFuzzyMatchTestCase(TestCase):
         self.assertTrue(0.70 <= ratio < 0.85)
         self.assertTrue(any('przeglądu ręcznego' in msg for msg in logi.output))
 
+    # Zupełnie różne nazwy → różne działy, bez ostrzeżenia
     def test_calkowicie_rozne_dzialy_nie_dopasowane_bez_ostrzezenia(self):
         matched, ratio, metoda = dzialy_fuzzy_match('Inbound', 'Prasa KDR')
         self.assertFalse(matched)
         self.assertEqual(metoda, 'none')
 
 
+# Koszt to „punkty karne” za parę osoba–czynność. Im niższy, tym lepsze dopasowanie
 class KosztDopasowaniaTestCase(TestCase):
+    # Brak oceny nie przerywa programu, tylko daje najwyższą karę za kompetencje
     def test_brak_kompetencji_nie_wywala_wyjatku_i_stosuje_domyslna_kare(self):
         koszt = koszt_dopasowania('Outbound', 'Outbound', None, {}, dept_kod_ok=False)
         self.assertTrue(koszt.brak_danych)
         self.assertEqual(koszt.kompetencja, 0.0)
         self.assertEqual(koszt.koszt, 10 + 1)  # KOSZT_MAX_KOMPETENCJI + BRAK_KOMPETENCJI_PENALTY
 
+    # Zły dział kosztuje co najmniej 10 000 punktów więcej
     def test_niezgodny_dzial_dodaje_kare_penalty_dzial(self):
         zgodny = koszt_dopasowania('Outbound', 'Outbound', 50.0, {}, dept_kod_ok=False)
         niezgodny = koszt_dopasowania('Inbound', 'Outbound', 50.0, {}, dept_kod_ok=False)
@@ -95,6 +109,7 @@ class KosztDopasowaniaTestCase(TestCase):
         self.assertFalse(niezgodny.dzial_ok)
         self.assertGreaterEqual(niezgodny.koszt - zgodny.koszt, 10_000)
 
+    # Dział jest zawsze ważniejszy niż ocena
     def test_dominacja_penalty_dzial_nad_calym_zakresem_kompetencji(self):
         # żadna kombinacja ocen kompetencji (0-50) nie może przebić niezgodności działu
         koszty_zgodne = [
@@ -107,6 +122,7 @@ class KosztDopasowaniaTestCase(TestCase):
         ]
         self.assertLess(max(koszty_zgodne), min(koszty_niezgodne))
 
+    # Zgodność działu można też potwierdzić z góry (dept_kod_ok), bez porównywania nazw
     def test_dept_kod_ok_wymusza_zgodnosc_dzialu_dla_apt(self):
         koszt = koszt_dopasowania('', '', 30.0, {}, dept_kod_ok=True)
         self.assertTrue(koszt.dzial_ok)
@@ -114,6 +130,7 @@ class KosztDopasowaniaTestCase(TestCase):
 
 # ── Testy integracyjne — pełny przebieg _wykonaj_przydzial ────────────────────
 
+# Cały przydział od planu do wyniku, na kilku wymyślonych osobach
 class WykonajPrzydzialTestCase(TestCase):
     """Nazwa aktywności musi być realnym wpisem z grupy_procesowe.GRUPY_PROCESOWE,
     żeby worker_group_score (macierz procesowa, oś niezależna od P1/P2) faktycznie
@@ -121,16 +138,19 @@ class WykonajPrzydzialTestCase(TestCase):
 
     AKTYWNOSC_Z_GRUPY = 'RETAIL Przyjęcia kwarantanna'  # grupa nr 1, jedyna czynność w grupie
 
+    # Przygotowanie przed każdym testem: domyślne zmiany, pusty plan i jedna czynność
     def setUp(self):
         KonfiguracjaZmian.pobierz()  # singleton domyślny: 1->A, 2->B, 3->C, 4->D
         self.plan = PlanDzienny.objects.create(nazwa_pliku='test.xlsx')
         self.akt = Aktywnosc.objects.create(nazwa=self.AKTYWNOSC_Z_GRUPY, dzial='Outbound')
 
+    # Dopisuje do planu: na tej zmianie o tej godzinie potrzeba tylu osób
     def _zapotrzebowanie(self, akt, zmiana, liczba_osob, godzina=8):
         ZapotrzebowanieGodzinowe.objects.create(
             plan=self.plan, aktywnosc=akt, zmiana=zmiana, godzina=godzina, liczba_osob=liczba_osob,
         )
 
+    # Jedno miejsce, dwie osoby: wygrywa ta z właściwego działu, choć druga ma ocenę 50
     def test_a_zgodny_dzial_wygrywa_mimo_nizszej_kompetencji(self):
         dobry_dzial = Pracownik.objects.create(
             imie='Ana', nazwisko='Zgodna', dzial='Outbound', departament='ZZ', zmiana='A',
@@ -145,6 +165,7 @@ class WykonajPrzydzialTestCase(TestCase):
         przydzieleni = {w['pk'] for w in dane['1'][str(self.akt.pk)]['pracownicy']}
         self.assertEqual(przydzieleni, {dobry_dzial.pk})
 
+    # Osoba ze zmiany B nie trafia na zmianę A, nawet gdy miejsce zostaje puste
     def test_b_pracownik_z_niezgodna_zmiana_nigdy_nie_pojawia_sie_w_przydziale(self):
         zla_zmiana = Pracownik.objects.create(
             imie='Cezary', nazwisko='ZlaZmiana', dzial='Outbound', departament='ZZ', zmiana='B',
@@ -162,6 +183,7 @@ class WykonajPrzydzialTestCase(TestCase):
                 pks = {w['pk'] for w in akt_dane.get('pracownicy', [])}
                 self.assertNotIn(zla_zmiana.pk, pks)
 
+    # Osoba bez oceny też może dostać pracę, a jej wynik pozostaje pusty
     def test_d_brak_oceny_kompetencji_nie_wywala_wyjatku(self):
         pracownik = Pracownik.objects.create(
             imie='Dorota', nazwisko='BrakOceny', dzial='Outbound', departament='ZZ', zmiana='A',
@@ -173,6 +195,7 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertIn(pracownik.pk, przydzieleni)
         self.assertIsNone(przydzieleni[pracownik.pk]['wynik'])
 
+    # Dwa miejsca i pięć osób: dwie dostają pracę, trzy trafiają do nieprzydzielonych
     def test_pojemnosc_jest_respektowana(self):
         for i in range(5):
             Pracownik.objects.create(
@@ -185,6 +208,7 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertEqual(len(akt_dane['pracownicy']), 2)
         self.assertEqual(len(dane['1']['__fillers__']['pracownicy']), 3)
 
+    # Osoba na zwolnieniu nie dostaje pracy i jest pokazana jako nieobecna
     def test_nieobecny_wykluczony_mimo_idealnego_dopasowania(self):
         from .models import AbsencjaPracownika
         self.plan.data_planu = '2026-08-03'
@@ -203,6 +227,7 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertIn(pracownik.pk, fillerzy)
         self.assertEqual(fillerzy[pracownik.pk]['powod'], 'nieobecny')
 
+    # Pracownik etatowy ma pierwszeństwo przed agencyjnym
     def test_apt_nigdy_nie_wypiera_etatowego_pracownika(self):
         from .models import KolumnaAPT, OcenaAPT
         etat = Pracownik.objects.create(
@@ -221,6 +246,8 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertEqual(przydzieleni[0]['pk'], etat.pk)
         self.assertFalse(przydzieleni[0]['apt'])
 
+    # Trzy osoby agencyjne ze zmiany A i po jednym miejscu na dwóch zmianach:
+    # druga osoba zapełnia lukę na drugiej zmianie, trzecia zostaje bez pracy
     def test_apt_bez_miejsca_wypelnia_luke_na_innej_zmianie(self):
         for i in range(3):
             PracownikAPT.objects.create(
@@ -242,6 +269,7 @@ class WykonajPrzydzialTestCase(TestCase):
         self.assertEqual(len(pks), 3)
         self.assertEqual(len(set(pks)), 3)
 
+    # Zmiana D (klucz „4”) pojawia się w wyniku razem ze swoim pracownikiem
     def test_shift_d_smoke(self):
         akt_prasa = Aktywnosc.objects.create(nazwa='Prasa KDR', dzial='Prasa')
         pracownik_d = Pracownik.objects.create(
@@ -267,6 +295,7 @@ class PrzydzialShiftComplianceTestCase(TestCase):
     zgłoszone przez naiwne sprawdzenie pasuje_zmiana() okazały się być właśnie
     tym wyjątkiem, nie błędem)."""
 
+    # Obsadza trzy zmiany naraz i sprawdza po kolei każdą przydzieloną osobę
     def test_zero_naruszen_zgodnosci_zmiany(self):
         KonfiguracjaZmian.pobierz()
         plan = PlanDzienny.objects.create(nazwa_pliku='compliance.xlsx')
@@ -334,6 +363,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         '__ostrzezenia_dzialow__': ['Dział X vs Y: podobieństwo 0.75'],
     }
 
+    # Plik ma pięć arkuszy, a w nich właściwe dane w wybranych komórkach
     def test_skoroszyt_zawiera_arkusze_i_wiersze(self):
         from types import SimpleNamespace
 
@@ -348,6 +378,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         self.assertEqual(wb['Nieprzydzieleni']['G2'].value, 'Nieobecny')
         self.assertEqual(wb['Podsumowanie']['A8'].value, 'Zmiana I (6–13) [A]')
 
+    # Kolory ocen w Excelu są liczone od 0 do 50
     def test_skala_kompetencji_w_excelu_to_0_50(self):
         from types import SimpleNamespace
 
@@ -358,6 +389,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         skala = [r.colorScale for z in ws.conditional_formatting for r in z.rules][0]
         self.assertEqual([c.val for c in skala.cfvo], [0, 25, 50])
 
+    # Ostrzeżenie o podobnych działach widać na stronie wyników
     def test_strona_wynikow_pokazuje_ostrzezenia_dzialow(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
@@ -368,6 +400,8 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         resp = self.client.get(reverse('pracownicy:wyniki_przydzialu', args=[plan.pk]), secure=True)
         self.assertContains(resp, 'Dział X vs Y: podobieństwo 0.75')
 
+    # Etatowy i agencyjny mogą mieć ten sam numer w bazie (tu 7).
+    # Okienko osoby nie może pomieszać ich danych
     def test_okienko_nie_myli_etatowego_z_apt_o_tym_samym_numerze(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
@@ -377,6 +411,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         akt = Aktywnosc.objects.create(nazwa='RETAIL Przyjęcia kwarantanna', dzial='Inbound')
         KompetencjaPracownika.objects.create(pracownik=etat, aktywnosc=akt, wynik=40)
 
+        # Skrót: jedna osoba w takiej postaci, w jakiej zapisuje ją przydział
         def wpis(imie, nazwisko, apt):
             return {'pk': 7, 'imie': imie, 'nazwisko': nazwisko, 'zmiana_grupa': 'A',
                     'wynik': 30.0, 'apt': apt}
@@ -404,10 +439,13 @@ class EksportPrzydzialuExcelTestCase(TestCase):
         self.assertEqual(len(w_czynnosci['Etatowy']), 1)
         self.assertEqual(w_czynnosci['Agencyjna'], [])
 
+    # Ta sama nazwa czynności występuje na dwóch zmianach i w dwóch działach.
+    # Okienko ma pokazać tylko osoby z klikniętego miejsca
     def test_okienko_czynnosci_pokazuje_osoby_z_kliknietej_zmiany_i_dzialu(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
 
+        # Skrót: jedna czynność z jedną przydzieloną osobą
         def akt(dzial, pk, nazwisko):
             return {'nazwa': 'Pakowanie', 'dzial': dzial, 'wymagana': 1, 'godziny': {},
                     'pracownicy': [{'pk': pk, 'imie': 'Jan', 'nazwisko': nazwisko,
@@ -427,6 +465,7 @@ class EksportPrzydzialuExcelTestCase(TestCase):
             self.assertEqual([w['nazwisko'] for w in okienko['workers']], [nazwisko])
         self.assertEqual(resp.context['modal_data']['2-10']['zmiana'], 'Zmiana II (14–21)')
 
+    # Przycisk pobierania zwraca prawdziwy plik Excel z bezpieczną nazwą
     def test_widok_zwraca_plik_xlsx(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse

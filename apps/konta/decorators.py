@@ -39,7 +39,10 @@ def _wymaga_roli_wsrod(*dozwolone_role, komunikat):
     od tego, czy ma przypisany `Profil` z rolą (konto zakładane przez `createsuperuser`
     nie ma automatycznie żadnego Profilu, patrz `apps/konta/models.py`).
     """
+    # Przyjmuje widok (funkcję obsługującą stronę) i zwraca jego wersję ze sprawdzaniem roli
     def decorator(view_func):
+        # Ta funkcja uruchamia się przy każdym wejściu na chronioną stronę:
+        # brak logowania → strona logowania, dobra rola → widok, zła rola → odmowa (403)
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
             if not request.user.is_authenticated:

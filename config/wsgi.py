@@ -1,3 +1,10 @@
+# ==============================================================================
+# DLA MANAGERA | Wejście dla serwera WWW (WSGI)
+# ------------------------------------------------------------------------------
+# Co robi: przez ten plik serwer produkcyjny uruchamia aplikację i przekazuje jej zapytania.
+# Plik wygenerowało Django i zwykle się go nie zmienia.
+# ==============================================================================
+
 """
 WSGI config for config project.
 

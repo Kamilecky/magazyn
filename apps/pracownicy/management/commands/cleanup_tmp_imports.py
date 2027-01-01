@@ -38,6 +38,8 @@ class Command(BaseCommand):
             help='Wylistuj pliki do usunięcia bez ich kasowania.',
         )
 
+    # Główna część polecenia: przegląda folder tmp/ i usuwa pliki starsze niż podany limit.
+    # Z opcją --dry-run tylko wypisuje, co by usunęła
     def handle(self, *args, **options):
         hours = options['hours']
         dry_run = options['dry_run']

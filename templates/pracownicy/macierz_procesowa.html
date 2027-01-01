@@ -88,6 +88,7 @@
 
 {% block content %}
 {% include 'pracownicy/_workflow_progress.html' with workflow=workflow krok=3 %}
+{# Pasek „przejdź dalej”, gdy ekran jest etapem wprowadzania danych #}
 {% if workflow %}
 <div class="alert alert-primary d-flex justify-content-between align-items-center flex-wrap gap-2">
   <span><i class="bi bi-signpost-split-fill me-2"></i>Krok 3 workflow — zweryfikuj pokrycie kompetencji, następnie przejdź dalej.</span>
@@ -99,6 +100,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <h4 class="mb-0"><i class="bi bi-grid-3x3-gap-fill text-info me-2"></i>Macierz procesowa</h4>
   <div class="d-flex gap-2">
+    {# Przełącznik dwóch widoków tej samej strony #}
     <a href="?tryb=ranking{% if workflow %}&workflow=1{% endif %}"
        class="btn btn-sm {% if tryb == 'ranking' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
       <i class="bi bi-trophy me-1"></i>Ranking pracowników
@@ -188,6 +190,7 @@
         {% endif %}
       </td>
       <td class="text-center">
+        {# Zielona etykieta: znaleziono wszystkie czynności. Pozostałe: część, żadnej albo grupa bez czynności #}
         {% if not g.czynnosci_pdf %}
           <span class="match-pill match-empty">Pusta</span>
         {% elif g.unmatched_names %}
@@ -216,6 +219,7 @@
 <div id="gpList">
 {% for g in grupy %}
 <div class="gp-card">
+  {# Nagłówek grupy, kliknięcie rozwija ranking #}
   <div class="gp-header" data-idx="{{ forloop.counter0 }}">
     <span class="gp-nr">{{ g.nr }}</span>
     <span class="gp-name">{{ g.nazwa }}</span>
@@ -232,6 +236,7 @@
 
     <i class="bi bi-chevron-down ms-auto" style="font-size:.75rem;transition:transform .2s"></i>
   </div>
+  {# Ranking grupy, na początku zwinięty #}
   <div class="gp-body" data-idx="{{ forloop.counter0 }}">
     {% if g.top %}
       <table class="table table-sm mb-0 top-rank">
@@ -263,6 +268,7 @@
           · <span class="text-danger">{{ g.unmatched_names|length }} nieznanych</span>
         {% endif %}
       </div>
+    {# Poniżej wyjaśnienie, dlaczego ranking jest pusty #}
     {% elif not g.czynnosci_pdf %}
       <div class="text-muted small fst-italic">Grupa procesowa bez zdefiniowanych czynności w PDF.</div>
     {% elif not g.matched_count %}
@@ -290,6 +296,7 @@
 {% block extra_js %}
 <script>
 (function () {
+  // Kliknięcie w nagłówek rozwija lub zwija ranking grupy i obraca strzałkę
   document.querySelectorAll('.gp-header').forEach(hdr => {
     hdr.addEventListener('click', function () {
       const idx  = this.dataset.idx;

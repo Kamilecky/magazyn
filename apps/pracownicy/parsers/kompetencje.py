@@ -25,6 +25,8 @@ Kolumny A–N (0–13) mapowane na pola Pracownik:
 from datetime import date, datetime
 import openpyxl
 
+from .laczenie import klucz_osoby, norm_nr, polacz_osoby
+
 # Etykiety działów Prasa w różnych wariantach pisowni — kolumny z prasa są pomijane
 PRASA_ETYKIETY = {'prasa', 'PRASA', 'Prasa'}
 
@@ -69,11 +71,17 @@ def _parse_date(val) -> str | None:
     return None
 
 
-def parsuj_kompetencje(plik) -> tuple[list[dict], dict, list[str]]:
+# Ta sama osoba w kilku arkuszach: dane z pierwszego, oceny ze wszystkich
+def _scal(a: dict, b: dict) -> dict:
+    return {**a, 'kompetencje': a['kompetencje'] + b['kompetencje']}
+
+
+def parsuj_kompetencje(plik) -> tuple[list[dict], list[str]]:
     """
-    Zwraca (pracownicy_list, kompetencje_dict, ostrzezenia).
-      pracownicy_list: [{'nazwisko': ..., 'imie': ..., 'dzial': ..., ...}]
-      kompetencje_dict: {(nazwisko, imie): [{'aktywnosc_nazwa': ..., 'aktywnosc_dzial': ..., 'wynik': ...}]}
+    Zwraca (pracownicy_list, ostrzezenia).
+      pracownicy_list: [{'nazwisko': ..., 'imie': ..., 'dzial': ..., ...,
+                         'kompetencje': [{'aktywnosc_nazwa': ..., 'aktywnosc_dzial': ..., 'wynik': ...}]}]
+    Imiennicy to osobne rekordy (patrz laczenie.py).
     """
     wb = openpyxl.load_workbook(plik, data_only=True)
 
@@ -83,27 +91,25 @@ def parsuj_kompetencje(plik) -> tuple[list[dict], dict, list[str]]:
     else:
         sheets = [wb[n] for n in wb.sheetnames]
 
-    all_pracownicy: dict[tuple, dict] = {}
-    all_kompetencje: dict[tuple, list] = {}
+    all_pracownicy: list[dict] = []
     ostrzezenia: list[str] = []
 
     # Parsuj każdy arkusz osobno i scal wyniki (pracownik z wielu arkuszy → jeden rekord)
     for ws in sheets:
-        p, k, o = _parsuj_arkusz(ws)
-        for key, data in p.items():
-            if key not in all_pracownicy:
-                all_pracownicy[key] = data
-        for key, komp in k.items():
-            all_kompetencje.setdefault(key, []).extend(komp)
+        p, o = _parsuj_arkusz(ws)
+        all_pracownicy = polacz_osoby(all_pracownicy, p, _scal, ten_sam_plik=True)
         ostrzezenia.extend(o)
 
-    return list(all_pracownicy.values()), all_kompetencje, ostrzezenia
+    return all_pracownicy, ostrzezenia
 
 
-def _parsuj_arkusz(ws) -> tuple[dict, dict, list]:
+# Czyta jeden arkusz: najpierw z nagłówków ustala, która kolumna to która czynność,
+# potem z każdego wiersza bierze dane osoby i jej oceny.
+# Zwraca dwie rzeczy: pracowników (razem z ich kompetencjami) i ostrzeżenia
+def _parsuj_arkusz(ws) -> tuple[list[dict], list]:
     rows = list(ws.iter_rows(values_only=True))
     if len(rows) < 7:
-        return {}, {}, ['Arkusz za krótki (< 7 wierszy)']
+        return [], ['Arkusz za krótki (< 7 wierszy)']
 
     # Wiersze 3–5 (0-indexed: 2–4) to trzypoziomowy nagłówek: Dział / Poddział / Aktywność
     # forward_fill wypełnia scalone komórki (Excel scalone = None poza pierwszą komórką)
@@ -129,8 +135,8 @@ def _parsuj_arkusz(ws) -> tuple[dict, dict, list]:
             'aktywnosc': akt,
         }
 
-    pracownicy: dict[tuple, dict] = {}
-    kompetencje: dict[tuple, list] = {}
+    pracownicy: list[dict] = []
+    po_numerze: dict[tuple, dict] = {}  # (nazwisko, imię, numer) → osoba już wczytana
 
     # Dane pracowników zaczynają się od wiersza 7 (0-indexed: 6)
     for row in rows[6:]:
@@ -146,14 +152,16 @@ def _parsuj_arkusz(ws) -> tuple[dict, dict, list]:
         if not nazwisko or not imie:
             continue
 
-        # Klucz deduplicacji: (nazwisko, imie) — ten sam pracownik w różnych arkuszach
-        key = (nazwisko, imie)
-        if key not in pracownicy:
-            pracownicy[key] = {
+        # Ten sam numer = ta sama osoba w kolejnym wierszu. Bez numeru wiersz to nowa osoba,
+        # bo inaczej imiennicy zlaliby się w jedną, a oceny drugiego by przepadły
+        nr = _safe_str(row[5] if len(row) > 5 else None) or None
+        osoba = po_numerze.get((nazwisko, imie, norm_nr(nr))) if norm_nr(nr) else None
+        if osoba is None:
+            osoba = {
                 'nazwisko': nazwisko,
                 'imie': imie,
                 'departament': _safe_str(row[0] if len(row) > 0 else None),
-                'nr_ewidencyjny': _safe_str(row[5] if len(row) > 5 else None) or None,
+                'nr_ewidencyjny': nr,
                 'data_zatrudnienia': _parse_date(row[6] if len(row) > 6 else None),
                 'stanowisko': _safe_str(row[7] if len(row) > 7 else None),
                 'strefa': _safe_str(row[8] if len(row) > 8 else None),
@@ -162,8 +170,11 @@ def _parsuj_arkusz(ws) -> tuple[dict, dict, list]:
                 'zmiana_grupa': _safe_str(row[11] if len(row) > 11 else None),
                 'przelozony': _safe_str(row[12] if len(row) > 12 else None),
                 'komentarz': _safe_str(row[13] if len(row) > 13 else None),
+                'kompetencje': [],
             }
-            kompetencje[key] = []
+            pracownicy.append(osoba)
+            if norm_nr(nr):
+                po_numerze[(*klucz_osoby(osoba), norm_nr(nr))] = osoba
 
         # Odczytaj wyniki kompetencji dla każdej zmapowanej kolumny
         for ci, col_info in col_map.items():
@@ -178,10 +189,10 @@ def _parsuj_arkusz(ws) -> tuple[dict, dict, list]:
                 continue
             # Zapisujemy tylko wyniki > 0 (brak kompetencji = brak wiersza w DB)
             if wynik > 0:
-                kompetencje[key].append({
+                osoba['kompetencje'].append({
                     'aktywnosc_nazwa': col_info['aktywnosc'],
                     'aktywnosc_dzial': col_info['dzial'],
                     'wynik': wynik,
                 })
 
-    return pracownicy, kompetencje, []
+    return pracownicy, []

@@ -10,6 +10,7 @@
   </a>
 </div>
 
+{# Tabela z jedną stroną pracowników agencyjnych #}
 {% if pracownicy_apt %}
 <div class="table-responsive">
   <table class="table table-hover align-middle">
@@ -55,6 +56,7 @@
   </table>
 </div>
 
+{# Przyciski stron. Pokazują się dopiero, gdy lista nie mieści się na jednej #}
 {% if pracownicy_apt.paginator.num_pages > 1 %}
 <div class="d-flex justify-content-between align-items-center mt-3 px-1">
   <div class="text-muted small">
@@ -102,6 +104,7 @@
 {% endif %}
 
 {% else %}
+{# Komunikat, gdy lista jest pusta #}
 <div class="alert alert-secondary">
   Brak pracowników APT w bazie danych.
   <a href="{% url 'import_danych:import_pracownicy_apt' %}">Zaimportuj plik APT.</a>

@@ -94,6 +94,7 @@ magazyn/
 │   ├── pracownicy/         # Główny moduł: pracownicy, import, plany, przydział
 │   │   ├── parsers/        # Deterministyczne parsery Excel
 │   │   │   ├── plan_dzienny.py       # Parser Plan_dzienny_NEW.xlsx
+│   │   │   ├── laczenie.py           # Łączenie wpisów tej samej osoby, rozróżnianie imienników
 │   │   │   ├── kompetencje.py        # Parser KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx
 │   │   │   ├── struktura.py          # Parser Struktura___Grafik___Absencje_NEW.xlsx
 │   │   │   └── pracownicy_apt.py     # Parser PracownicyAPT*.xlsx
@@ -224,7 +225,7 @@ Wynik przydziału pracowników do planu. Jeden rekord na plan (OneToOne).
 
 **Źródło `arkusz`:** nazwa arkusza w pliku Struktury (np. `Struktura IB`, `Struktura FF`). Używane do wyświetlania skrótu sektora w wynikach przydziału.
 
-**Źródło `zmiana_grupa`:** kolumna L (indeks 11) w pliku KOMPETENCJE, nadpisywana przez pole „Zmiana grupa" z pliku Struktury jeśli oba pliki importowane jednocześnie.
+**Źródło `zmiana_grupa`:** kolumna L (indeks 11) w pliku KOMPETENCJE, używana tylko do rozróżniania imienników. Zapisywana jest wartość z pliku Struktury.
 
 ---
 
@@ -415,9 +416,9 @@ Dwuetapowy (upload → podgląd → zatwierdź). Zapisuje `PlanDzienny` + rekord
 
 #### Import pracowników (`/import/pracownicy/`)
 
-Dwuetapowy import z opcjonalnymi dwoma plikami.
+Dwuetapowy import dwóch plików, oba są wymagane. Import jest blokowany, gdy w pliku kompetencji nie ma ocen albo w pliku struktury nie ma pracowników.
 
-**Scalanie danych:** `pracownicy_dict[key] = {**kompetencje_dane, **struktura_dane}` — struktura nadpisuje kompetencje dla tych samych kluczy `(nazwisko, imie)`. `zmiana_grupa` czytana z obu plików.
+**Scalanie danych:** `parsers/laczenie.py` (`polacz_osoby`) — struktura nadpisuje kompetencje tej samej osoby. Imiennicy są osobnymi rekordami, parowanymi po numerze ewidencyjnym, dacie zatrudnienia, a potem zmianie, dziale i stanowisku. `dzial`, `zmiana` i `zmiana_grupa` pochodzą tylko ze struktury.
 
 Po zatwierdzeniu: `Pracownik.objects.all().delete()` + `bulk_create` pracowników, kompetencji, absencji.
 
@@ -427,7 +428,7 @@ Po zatwierdzeniu: `Pracownik.objects.all().delete()` + `bulk_create` pracownikó
 
 #### Import pracowników APT (`/import/pracownicy-apt/`)
 
-Sekcja mapowania kolumn (`action='save_mapping'`) + dwuetapowy import. Po zatwierdzeniu: `PracownikAPT.objects.all().delete()` + `bulk_create`.
+Sekcja mapowania kolumn (`action='save_mapping'`) + dwuetapowy import. Po zatwierdzeniu synchronizacja: nowi są dodawani, obecni aktualizowani, a nieobecni w pliku usuwani. Imienników rozróżnia agencja i grupa.
 
 ---
 

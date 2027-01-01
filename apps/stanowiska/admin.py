@@ -8,6 +8,7 @@ from django.contrib import admin
 from .models import Stanowisko
 
 
+# Lista stanowisk z wymaganiami i limitem osób
 @admin.register(Stanowisko)
 class StanowiskoAdmin(admin.ModelAdmin):
     list_display = ['nazwa', 'wymagana_sila_kg', 'praca_stojaca', 'praca_przy_monitorze', 'wymaga_komputera', 'max_pracownikow', 'aktywne']

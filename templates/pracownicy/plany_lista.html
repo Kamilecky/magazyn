@@ -10,6 +10,7 @@
   </a>
 </div>
 
+{# Jedna karta na każdy wgrany plan #}
 {% if plany %}
 <div class="row g-3">
   {% for plan in plany %}
@@ -36,6 +37,7 @@
           </div>
         </div>
 
+        {# Dwie liczby: czynności w planie i zapisy godzinowe #}
         <div class="row g-2 text-center mt-1">
           <div class="col-6">
             <div class="bg-light rounded p-2">
@@ -54,6 +56,7 @@
 
       <div class="card-footer bg-transparent d-flex flex-column gap-2">
 
+        {# Przydział już policzony: wyniki, plik Excel i ponowne przeliczenie. W przeciwnym razie przycisk „Przypisz pracowników” #}
         {% if plan.przydzial %}
         <div class="d-flex gap-2">
           <a href="{% url 'pracownicy:wyniki_przydzialu' plan.pk %}" class="btn btn-success btn-sm flex-grow-1">
@@ -83,6 +86,7 @@
         </form>
         {% endif %}
 
+        {# Usunięcie planu. Serwer pozwala na to tylko administratorowi #}
         <form method="post" action="{% url 'pracownicy:usun_plan' plan.pk %}"
               onsubmit="return confirm('Usunąć plan {{ plan.nazwa_pliku|escapejs }}? Zostaną usunięte wszystkie powiązane rekordy godzinowe.')">
           {% csrf_token %}
@@ -97,6 +101,7 @@
   {% endfor %}
 </div>
 {% else %}
+{# Komunikat, gdy nie wgrano jeszcze żadnego planu #}
 <div class="text-center py-5 text-muted">
   <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
   Brak zaimportowanych planów dziennych.<br>

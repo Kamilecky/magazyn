@@ -86,6 +86,7 @@
   </div>
 </form>
 
+<!-- Tabela pracowników (jedna strona listy) -->
 {% if pracownicy %}
 <div class="table-responsive">
   <table class="table table-hover align-middle table-bordered table-sm" id="tablePracownicy"
@@ -107,6 +108,7 @@
         <th class="text-end">Komp.</th>
         <th style="width:36px"></th>
       </tr>
+      {# Drugi wiersz nagłówka: pola do filtrowania kolumn #}
       <tr class="col-filter-row">
         <th><input class="col-filter" name="f_nr"         value="{{ f_nr }}"         placeholder="…" autocomplete="off"></th>
         <th><input class="col-filter" name="f_nazwisko"   value="{{ f_nazwisko }}"   placeholder="…" autocomplete="off"></th>
@@ -131,6 +133,7 @@
         <td class="fw-semibold">{{ p.nazwisko }}</td>
         <td>{{ p.imie }}</td>
         <td>
+          {# Żółta etykieta: APT, zielona: etat #}
           {% if p.departament|slice:":3"|upper == "APT" %}
           <span class="badge fw-normal" style="font-size:.72rem;background-color:#fef9c3;color:#92400e;border:1px solid #fbbf24">APT</span>
           {% else %}
@@ -155,6 +158,7 @@
         <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
             title="{{ p.przelozony }}">{{ p.przelozony|default:"—" }}</td>
         <td>
+          {# Pokazujemy trzy pierwsze nieobecności, a resztę jako „+liczba” #}
           {% if p.absencje_lista %}
           <div class="d-flex flex-wrap gap-1">
             {% for a in p.absencje_lista %}
@@ -172,6 +176,7 @@
           {% endif %}
         </td>
         <td class="text-end">
+          {# Kliknięcie w liczbę otwiera okno z kompetencjami osoby #}
           {% if p.liczba_kompetencji %}
           <button type="button"
                   class="badge bg-primary border-0 btn-kompetencje"
@@ -186,6 +191,7 @@
           {% endif %}
         </td>
         <td>
+          {# Usunięcie jednej osoby. Serwer pozwala na to tylko administratorowi #}
           <form method="post" action="{% url 'pracownicy:usun_pracownika' p.pk %}"
                 onsubmit="return confirm('Usunąć {{ p.imie }} {{ p.nazwisko }}?')">
             {% csrf_token %}
@@ -200,6 +206,7 @@
   </table>
 </div>
 
+<!-- Przyciski stron, z zachowaniem filtrów (filter_params) -->
 {% if pracownicy.paginator.num_pages > 1 %}
 <div class="d-flex justify-content-between align-items-center mt-3 px-1">
   <div class="text-muted small">
@@ -249,6 +256,7 @@
 {% endif %}
 
 {% else %}
+{# Komunikat, gdy lista jest pusta #}
 <div class="alert alert-secondary">
   Brak pracowników{% if q or arkusz_q %} spełniających kryteria filtrowania{% else %} w bazie danych.
   <a href="{% url 'import_danych:import_pracownicy' %}">Zaimportuj pracowników z pliku Excel.</a>{% endif %}
@@ -329,6 +337,7 @@
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, z => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
 }
+// Okno z kompetencjami: po kliknięciu pobiera dane z serwera i buduje z nich tabelkę
 (function () {
   'use strict';
   const modalEl   = document.getElementById('modalKompetencje');
@@ -345,6 +354,7 @@ function esc(v) {
     bodyEl.innerHTML  = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
     modalInst.show();
 
+    // Pobranie kompetencji w tle, bez przeładowania strony
     fetch(`/pracownicy/${pk}/kompetencje/`)
       .then(r => r.json())
       .then(data => {
@@ -352,6 +362,7 @@ function esc(v) {
           bodyEl.innerHTML = '<p class="text-muted text-center py-3">Brak kompetencji.</p>';
           return;
         }
+        // Podział kompetencji na działy
         const grouped = {};
         data.kompetencje.forEach(k => {
           const d = k.dzial || '—';
@@ -387,6 +398,7 @@ function esc(v) {
     try { komp = JSON.parse(el.dataset.komp || '[]'); } catch { komp = []; }
     if (!komp.length) return;
 
+    // Dymek mieści cztery kompetencje, resztę podaje jako liczbę
     const top = komp.slice(0, 4);
     let html = '<div style="min-width:210px;font-size:.8rem">';
     top.forEach(k => {
@@ -414,6 +426,7 @@ function esc(v) {
 
 // Filtry — nawigacja z zachowaniem wszystkich parametrów
 (function () {
+  // Zbiera wszystkie ustawione filtry w jeden adres strony
   function buildParams() {
     const p = new URLSearchParams();
     const q = document.getElementById('szukaj')?.value.trim();
@@ -430,6 +443,7 @@ function esc(v) {
     return p;
   }
 
+  // Otwiera listę z wybranymi filtrami
   window.navigateWithFilters = function () {
     window.location.href = '?' + buildParams().toString();
   };
@@ -443,11 +457,13 @@ function esc(v) {
   });
 
   let timer;
+  // Czeka 0,36 s po ostatniej literze, żeby nie odświeżać strony przy każdym znaku
   function debounced() {
     clearTimeout(timer);
     timer = setTimeout(window.navigateWithFilters, 360);
   }
 
+  // Podłączenie pól i przełączników do filtrowania
   document.getElementById('szukaj')?.addEventListener('input', debounced);
   document.getElementById('filtrNieobecni')?.addEventListener('change', window.navigateWithFilters);
   document.getElementById('filtrEtat')?.addEventListener('change', window.navigateWithFilters);

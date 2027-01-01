@@ -1,7 +1,18 @@
+# ==============================================================================
+# DLA MANAGERA | Zmiana w bazie danych nr 0008
+# ------------------------------------------------------------------------------
+# Zastępuje starą wersję systemu nową: powstają tabele aktywności, planów dziennych,
+# zapotrzebowania, kompetencji, absencji i pracowników agencyjnych (APT).
+# UWAGA: ten krok kasuje wszystkich dotychczasowych pracowników i stare plany.
+# Cofnięcie migracji nie przywraca tych danych.
+# Migracje to historia zmian w tabelach. Wykonanych już plików się nie edytuje.
+# ==============================================================================
+
 from django.db import migrations, models
 import django.db.models.deletion
 
 
+# Czyści stare dane, bo nie pasują do nowego układu tabel
 def clear_old_data(apps, schema_editor):
     Pracownik = apps.get_model('pracownicy', 'Pracownik')
     PlanZmiany = apps.get_model('pracownicy', 'PlanZmiany')

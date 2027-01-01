@@ -17,6 +17,7 @@
   {% endif %}
 </div>
 
+{# Komunikaty po ostatniej akcji, np. „zapisano” albo „błąd pliku” #}
 {% if messages %}
   {% for msg in messages %}
   <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">
@@ -25,6 +26,7 @@
   {% endfor %}
 {% endif %}
 
+{# tmp_uuid to numer podglądu. Gdy go nie ma, pokazujemy krok 1, a gdy jest, krok 2 #}
 {% if not tmp_uuid %}
 <!-- ═══ KROK 1: Upload ═══ -->
 <div class="row justify-content-center">
@@ -91,6 +93,7 @@
       </div>
     </div>
 
+    <!-- Wybór daty i pliku planu -->
     <div class="card shadow-sm">
       <div class="card-header fw-semibold">
         <i class="bi bi-upload me-2 text-primary"></i>Wybierz plik planu
@@ -122,6 +125,7 @@
       </div>
     </div>
 
+    <!-- Podpowiedź pod formularzem -->
     <div class="card mt-3 border-0 bg-light">
       <div class="card-body small text-muted">
         <strong>Schemat kolumn:</strong><br>
@@ -165,6 +169,7 @@
   {% endfor %}
 </div>
 
+<!-- Uwagi znalezione przy czytaniu pliku -->
 {% if ostrzezenia %}
 <div class="alert alert-warning">
   <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Ostrzeżenia ({{ ostrzezenia|length }}):</strong>
@@ -174,6 +179,7 @@
 </div>
 {% endif %}
 
+<!-- Podgląd danych, jeszcze niezapisanych w bazie -->
 <div class="card shadow-sm mb-3">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <span class="fw-semibold">
@@ -229,9 +235,11 @@
   </div>
 </div>
 
+<!-- Zatwierdź albo wróć -->
 <div class="d-flex gap-2">
   <form method="post">
     {% csrf_token %}
+    {# action mówi serwerowi, który przycisk kliknięto. tmp_uuid to numer zapisanego podglądu #}
     <input type="hidden" name="action" value="confirm">
     <input type="hidden" name="tmp_uuid" value="{{ tmp_uuid }}">
     <input type="hidden" name="data_planu" value="{{ data_planu }}">
@@ -250,12 +258,14 @@
 
 {% block extra_js %}
 <script>
+// Po wysłaniu pliku pokazuje kółko ładowania i blokuje przycisk, żeby nie wysłać pliku dwa razy
 document.getElementById('uploadForm')?.addEventListener('submit', function () {
   document.getElementById('spinner').style.display = 'inline-block';
   document.getElementById('searchIcon').style.display = 'none';
   document.getElementById('submitBtn').disabled = true;
 });
 
+// Pilnuje, żeby litery A, B i C zostały użyte dokładnie raz
 // Mutual exclusion: grey out already-chosen letters in sibling selects
 (function () {
   const sels = [
@@ -266,6 +276,7 @@ document.getElementById('uploadForm')?.addEventListener('submit', function () {
 
   if (!sels.length) return;
 
+  // Wyszarza literę wybraną już przy innej zmianie
   function syncDisabled() {
     const chosen = sels.map(s => s.value);
     sels.forEach((sel, i) => {
@@ -276,6 +287,7 @@ document.getElementById('uploadForm')?.addEventListener('submit', function () {
     });
   }
 
+  // Włącza przycisk zapisu dopiero, gdy wybrano trzy różne litery
   function validateConfig() {
     const vals = sels.map(s => s.value);
     const allFilled = vals.every(v => v !== '');
@@ -286,6 +298,7 @@ document.getElementById('uploadForm')?.addEventListener('submit', function () {
     if (btn) btn.disabled = !unique;
   }
 
+  // Sprawdza wszystko ponownie po każdej zmianie wyboru
   sels.forEach(sel => {
     sel.addEventListener('change', () => {
       syncDisabled();

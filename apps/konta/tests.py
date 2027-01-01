@@ -13,6 +13,7 @@ from django.urls import reverse
 from apps.konta.models import Profil
 
 
+# Tworzy konto testowe z podaną rolą
 def _make_user(username, rola, password='testpass123'):
     user = User.objects.create_user(username=username, password=password)
     Profil.objects.create(uzytkownik=user, rola=rola)
@@ -22,6 +23,7 @@ def _make_user(username, rola, password='testpass123'):
 class UsunWszystkichAccessTest(TestCase):
     """usun_wszystkich: tylko admin może wykonać akcję."""
 
+    # Przygotowanie przed każdym testem: adres strony i po jednym koncie z każdą rolą
     def setUp(self):
         self.client = Client()
         self.url = reverse('pracownicy:usun_wszystkich')
@@ -29,21 +31,25 @@ class UsunWszystkichAccessTest(TestCase):
         self.hr = _make_user('hr_test', 'hr')
         self.kierownik = _make_user('kierownik_test', 'kierownik')
 
+    # Administrator nie dostaje odmowy
     def test_admin_moze_wywolac(self):
         self.client.force_login(self.admin)
         response = self.client.post(self.url)
         self.assertNotEqual(response.status_code, 403)
 
+    # HR nie może wyczyścić listy pracowników
     def test_hr_dostaje_403(self):
         self.client.force_login(self.hr)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Kierownik też nie może
     def test_kierownik_dostaje_403(self):
         self.client.force_login(self.kierownik)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Osoba niezalogowana trafia na stronę logowania
     def test_niezalogowany_dostaje_redirect(self):
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 302)
@@ -53,6 +59,7 @@ class UsunWszystkichAccessTest(TestCase):
 class UsunPracownikaAccessTest(TestCase):
     """usun_pracownika: tylko admin może usuwać pojedynczego pracownika."""
 
+    # Przygotowanie przed każdym testem: jeden pracownik do usunięcia i trzy konta
     def setUp(self):
         self.client = Client()
         from apps.pracownicy.models import Pracownik
@@ -62,16 +69,19 @@ class UsunPracownikaAccessTest(TestCase):
         self.hr = _make_user('hr_p', 'hr')
         self.kierownik = _make_user('kierownik_p', 'kierownik')
 
+    # HR nie może usunąć pracownika
     def test_hr_dostaje_403(self):
         self.client.force_login(self.hr)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Kierownik nie może usunąć pracownika
     def test_kierownik_dostaje_403(self):
         self.client.force_login(self.kierownik)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Administrator nie dostaje odmowy
     def test_admin_moze_usunac(self):
         self.client.force_login(self.admin)
         response = self.client.post(self.url)
@@ -81,6 +91,7 @@ class UsunPracownikaAccessTest(TestCase):
 class UsunPlanAccessTest(TestCase):
     """usun_plan: tylko admin może usuwać plan dzienny."""
 
+    # Przygotowanie przed każdym testem: jeden plan do usunięcia i trzy konta
     def setUp(self):
         self.client = Client()
         from apps.pracownicy.models import PlanDzienny
@@ -90,16 +101,19 @@ class UsunPlanAccessTest(TestCase):
         self.hr = _make_user('hr_pl', 'hr')
         self.kierownik = _make_user('kierownik_pl', 'kierownik')
 
+    # HR nie może usunąć planu
     def test_hr_dostaje_403(self):
         self.client.force_login(self.hr)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Kierownik nie może usunąć planu
     def test_kierownik_dostaje_403(self):
         self.client.force_login(self.kierownik)
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
 
+    # Administrator nie dostaje odmowy
     def test_admin_moze_usunac(self):
         self.client.force_login(self.admin)
         response = self.client.post(self.url)

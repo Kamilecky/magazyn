@@ -10,6 +10,7 @@
 """Import pracowników APT (agencyjnych) — mapowanie kolumn, upload → podgląd → confirm (sync)."""
 import json
 import uuid
+from collections import defaultdict
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -19,6 +20,7 @@ from django.urls import reverse
 
 from apps.konta.decorators import hr_lub_kierownik
 from ..models import KolumnaAPT, OcenaAPT, PracownikAPT
+from ..parsers.laczenie import klucz_osoby, ostrzezenia_o_imiennikach
 from ..parsers.pracownicy_apt import parsuj_pracownikow_apt
 from ..validators import waliduj_plik_importu
 from .utils import _plik_podgladu, _tmp_dir
@@ -104,6 +106,7 @@ def import_pracownicy_apt(request):
         messages.error(request, f'Błąd parsowania pliku: {exc}')
         return render(request, 'pracownicy/import_pracownicy_apt.html', base_ctx)
 
+    ostrzezenia = ostrzezenia + ostrzezenia_o_imiennikach(pracownicy_apt)
     stats = {'total_pracownikow': len(pracownicy_apt)}
     data = {'pracownicy_apt': pracownicy_apt, 'ostrzezenia': ostrzezenia, 'stats': stats}
 
@@ -126,70 +129,56 @@ def import_pracownicy_apt(request):
 @transaction.atomic
 def _zapisz_pracownikow_apt(data: dict) -> dict:
     """Sync APT workers: update existing, create new, delete removed. Returns counts."""
-    incoming = data['pracownicy_apt']
-    # Mapa (nazwisko, imie) → dane z importu
-    incoming_map: dict[tuple, dict] = {
-        (p.get('nazwisko', ''), p.get('imie', '')): p for p in incoming
-    }
+    # Obecne osoby pogrupowane po (nazwisko, imię). Lista, bo imienników może być kilku
+    obecni: dict[tuple, list[PracownikAPT]] = defaultdict(list)
+    for obj in PracownikAPT.objects.order_by('pk'):
+        obecni[(obj.nazwisko, obj.imie)].append(obj)
 
-    # Mapa (nazwisko, imie) → obiekt DB — do porównania co dodać/zaktualizować/usunąć
-    existing_map: dict[tuple, 'PracownikAPT'] = {
-        (p.nazwisko, p.imie): p for p in PracownikAPT.objects.all()
-    }
+    # Dla każdego wiersza z pliku znajdź tę samą osobę w bazie, a gdy jej nie ma, utwórz nową.
+    # Wśród imienników najpierw liczy się ta sama agencja, potem ta sama grupa.
+    # Najpierw rozdzielamy wiersze zgodne co do agencji i grupy, żeby nikt nie zabrał cudzego rekordu
+    wiersze = data['pracownicy_apt']
+    dopasowani: dict[int, PracownikAPT] = {}
+    for pola in (('nazwa_agencji', 'grupa'), ('nazwa_agencji',), ()):
+        for i, p in enumerate(wiersze):
+            if i in dopasowani:
+                continue
+            kandydaci = obecni[klucz_osoby(p)]
+            for obj in kandydaci:
+                if all(getattr(obj, pole) == p.get(pole, '') for pole in pola):
+                    dopasowani[i] = obj
+                    kandydaci.remove(obj)
+                    break
 
-    # Usuń pracowników którzy nie wystąpili w nowym pliku
-    to_delete_pks = [obj.pk for key, obj in existing_map.items() if key not in incoming_map]
-    if to_delete_pks:
-        PracownikAPT.objects.filter(pk__in=to_delete_pks).delete()
+    # Usuń pracowników, którzy nie wystąpili w nowym pliku (nikt ich nie dopasował)
+    do_usuniecia = [obj.pk for reszta in obecni.values() for obj in reszta]
+    PracownikAPT.objects.filter(pk__in=do_usuniecia).delete()
 
-    # Zaktualizuj istniejących pracowników (agencja, płeć, grupa)
-    to_update: list['PracownikAPT'] = []
-    for key, obj in existing_map.items():
-        if key not in incoming_map:
-            continue
-        pdata = incoming_map[key]
-        obj.nazwa_agencji = pdata.get('nazwa_agencji', '')
-        obj.plec = pdata.get('plec', '')
-        obj.grupa = pdata.get('grupa', '')
-        to_update.append(obj)
-    if to_update:
-        PracownikAPT.objects.bulk_update(to_update, ['nazwa_agencji', 'plec', 'grupa'])
+    # Zaktualizuj istniejących (agencja, płeć, grupa) i utwórz nowych
+    nowi = []
+    osoby = []  # obiekt bazy dla każdego wiersza pliku, w tej samej kolejności
+    for i, p in enumerate(wiersze):
+        obj = dopasowani.get(i)
+        if obj is None:
+            obj = PracownikAPT(nazwisko=p.get('nazwisko', ''), imie=p.get('imie', ''))
+            nowi.append(obj)
+        obj.nazwa_agencji = p.get('nazwa_agencji', '')
+        obj.plec = p.get('plec', '')
+        obj.grupa = p.get('grupa', '')
+        osoby.append(obj)
+    PracownikAPT.objects.bulk_update(dopasowani.values(), ['nazwa_agencji', 'plec', 'grupa'])
+    PracownikAPT.objects.bulk_create(nowi)
 
-    # Utwórz nowych pracowników
-    new_keys = [key for key in incoming_map if key not in existing_map]
-    created = PracownikAPT.objects.bulk_create([
-        PracownikAPT(
-            nazwisko=key[0],
-            imie=key[1],
-            nazwa_agencji=incoming_map[key].get('nazwa_agencji', ''),
-            plec=incoming_map[key].get('plec', ''),
-            grupa=incoming_map[key].get('grupa', ''),
+    # Odśwież oceny: usuń stare i wstaw wszystkie od nowa
+    OcenaAPT.objects.filter(pracownik_apt__in=dopasowani.values()).delete()
+    OcenaAPT.objects.bulk_create([
+        OcenaAPT(
+            pracownik_apt=obj,
+            numer_kolumny=int(numer_str),
+            ocena=float(ocena) if ocena is not None else None,
         )
-        for key in new_keys
-    ])
+        for obj, p in zip(osoby, wiersze)
+        for numer_str, ocena in p.get('oceny', {}).items()
+    ], ignore_conflicts=True)
 
-    # Odśwież oceny: usuń stare dla zaktualizowanych, wstaw wszystkie od nowa
-    updated_pks = [obj.pk for obj in to_update]
-    if updated_pks:
-        OcenaAPT.objects.filter(pracownik_apt_id__in=updated_pks).delete()
-
-    oceny_objs = []
-    # Oceny dla zaktualizowanych pracowników
-    for obj in to_update:
-        for numer_str, ocena in incoming_map[(obj.nazwisko, obj.imie)].get('oceny', {}).items():
-            oceny_objs.append(OcenaAPT(
-                pracownik_apt=obj,
-                numer_kolumny=int(numer_str),
-                ocena=float(ocena) if ocena is not None else None,
-            ))
-    # Oceny dla nowo utworzonych pracowników
-    for obj, key in zip(created, new_keys):
-        for numer_str, ocena in incoming_map[key].get('oceny', {}).items():
-            oceny_objs.append(OcenaAPT(
-                pracownik_apt=obj,
-                numer_kolumny=int(numer_str),
-                ocena=float(ocena) if ocena is not None else None,
-            ))
-    OcenaAPT.objects.bulk_create(oceny_objs, ignore_conflicts=True)
-
-    return {'utworzono': len(created), 'zaktualizowano': len(to_update), 'usunieto': len(to_delete_pks)}
+    return {'utworzono': len(nowi), 'zaktualizowano': len(dopasowani), 'usunieto': len(do_usuniecia)}
