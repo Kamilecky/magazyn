@@ -257,7 +257,7 @@ ręcznie. Poniżej 0.70 → uznane za po prostu różne działy, bez ostrzeżeni
 > dopasowany niż ktoś z agencji. Więc najpierw system obsadza wszystko etatowymi, a agencyjni
 > dostają tylko to, co zostanie.
 
-**Plik:** `apps/pracownicy/views.py` — funkcja `_rozwiaz_bucket()` (zagnieżdżona w `_wykonaj_przydzial`)
+**Plik:** `apps/pracownicy/views/przydzial.py` — funkcja `_rozwiaz_bucket()` (zagnieżdżona w `_wykonaj_przydzial`)
 
 ```python
     def _rozwiaz_bucket(eligible_etat_pks, eligible_apt_pks, shift_acts):

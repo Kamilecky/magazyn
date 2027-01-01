@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <style>
+/* Karta grupy prac: klikany nagłówek i rozwijana treść */
 .gp-card {
   border: 1px solid #dee2e6;
   border-radius: 6px;
@@ -32,6 +33,7 @@
 .gp-body { padding: 10px 12px; display: none; }
 .gp-body.open { display: block; }
 
+/* Etykieta: ile czynności grupy rozpoznano (zielona wszystkie, żółta część, czerwona żadna) */
 .match-pill {
   font-size: .7rem;
   padding: 2px 7px;
@@ -43,6 +45,7 @@
 .match-none  { background: #f8d7da; color: #58151c; }
 .match-empty { background: #e9ecef; color: #495057; }
 
+/* Ranking osób: miejsce, wynik i pasek */
 .top-rank { font-size: .82rem; }
 .top-rank td { padding: 3px 8px; vertical-align: middle; }
 .rank-pos { font-weight: 700; color: #6c757d; width: 22px; text-align: right; }
@@ -60,10 +63,12 @@
   min-width: 2px;
 }
 
+/* Lista czynności: znaleziona w bazie albo brakująca */
 .map-act { font-size: .78rem; }
 .map-ok   { color: #198754; }
 .map-miss { color: #dc3545; }
 
+/* Kafelki z liczbami na górze strony */
 .stat-card {
   text-align: center;
   padding: 12px 16px;
@@ -74,6 +79,7 @@
 .stat-card .val { font-size: 1.8rem; font-weight: 800; line-height: 1; }
 .stat-card .lbl { font-size: .72rem; color: #6c757d; margin-top: 3px; }
 
+/* Te same elementy w trybie ciemnym */
 [data-bs-theme="dark"] .gp-header  { background: #1e2329; }
 [data-bs-theme="dark"] .gp-header:hover { background: #2d3139; }
 [data-bs-theme="dark"] .gp-header.open { background: #16191f; }

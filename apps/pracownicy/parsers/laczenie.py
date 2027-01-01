@@ -35,10 +35,12 @@ def _zgodnosc(a: dict, b: dict, rozne_daty_to_rozne_osoby: bool) -> tuple | None
     if nr_a and nr_b and nr_a != nr_b:
         return None
 
+    # Czy oba wpisy mają w tym polu tę samą, niepustą wartość
     def rowne(pole):
         x, y = (str(o.get(pole) or '').strip().upper() for o in (a, b))
         return bool(x) and x == y
 
+    # Kolejność ma znaczenie: numer przebija datę, a data przebija pozostałe pola
     return (
         bool(nr_a) and nr_a == nr_b,
         rowne('data_zatrudnienia'),
@@ -53,6 +55,7 @@ def polacz_osoby(baza: list[dict], nowe: list[dict], scal, *, ten_sam_plik: bool
     `ten_sam_plik`: łączymy arkusze jednego pliku, więc inna data zatrudnienia to inna osoba.
     Między plikami data może się różnić przez literówkę, dlatego tam tylko pomaga w wyborze.
     """
+    # Pogrupuj wpisy z obu list po nazwisku i imieniu
     indeksy_bazy, indeksy_nowych = defaultdict(list), defaultdict(list)
     for i, osoba in enumerate(baza):
         indeksy_bazy[klucz_osoby(osoba)].append(i)
@@ -68,6 +71,7 @@ def polacz_osoby(baza: list[dict], nowe: list[dict], scal, *, ten_sam_plik: bool
             for i in indeksy_bazy.get(klucz, ()) for j in js
             if (ocena := _zgodnosc(baza[i], nowe[j], ten_sam_plik)) is not None
         ]
+        # Najpewniejsze pary łączymy najpierw, żeby nikt nie zabrał cudzego wpisu
         pary.sort(key=lambda para: para[0], reverse=True)
         zajete = set()
         for _, i, j in pary:
@@ -75,6 +79,7 @@ def polacz_osoby(baza: list[dict], nowe: list[dict], scal, *, ten_sam_plik: bool
                 wynik[i] = scal(baza[i], nowe[j])
                 zajete.add(i)
                 polaczone.add(j)
+    # Na koniec dopisz osoby, których nie było w pierwszej liście
     return wynik + [osoba for j, osoba in enumerate(nowe) if j not in polaczone]
 
 

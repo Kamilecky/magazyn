@@ -32,6 +32,9 @@ _ARKUSZ_SKROT = {
     'Struktura IN': 'IN', 'Struktura IB': 'IB', 'Struktura OB': 'OB',
     'Struktura FF': 'FF', 'Struktura ZW': 'ZW', 'Struktura PR': 'PR',
 }
+# Osoby spoza pliku struktury mają pusty arkusz. Pusta wartość w adresie znaczy „Wszystkie”,
+# więc zakładka „Inne” potrzebuje własnej
+_ARKUSZ_INNE = 'inne'
 
 
 # Lista pracowników z filtrowaniem, wyszukiwaniem i paginacją (50 na stronę)
@@ -86,7 +89,7 @@ def lista(request):
     if q:
         qs = qs.filter(Q(nazwisko__icontains=q) | Q(imie__icontains=q))
     if arkusz_q:
-        qs = qs.filter(arkusz=arkusz_q)
+        qs = qs.filter(arkusz='' if arkusz_q == _ARKUSZ_INNE else arkusz_q)
     # Filtr nieobecnych: tylko pracownicy z co najmniej jedną absencją
     if nieobecni:
         qs = qs.filter(liczba_absencji__gt=0)
@@ -131,7 +134,7 @@ def lista(request):
     # Pozostałe arkusze (spoza standardowej kolejności) na końcu
     for ark, cnt in arkusze_counts.items():
         if ark not in _ARKUSZ_KOLEJNOSC:
-            arkusze_tabs.append({'value': ark, 'skrot': ark or 'Inne', 'count': cnt})
+            arkusze_tabs.append({'value': ark or _ARKUSZ_INNE, 'skrot': ark or 'Inne', 'count': cnt})
 
     # Zakoduj aktualne filtry jako parametry URL — do linków paginacji
     col_filters = {

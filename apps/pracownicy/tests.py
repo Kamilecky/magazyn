@@ -150,6 +150,37 @@ class WykonajPrzydzialTestCase(TestCase):
             plan=self.plan, aktywnosc=akt, zmiana=zmiana, godzina=godzina, liczba_osob=liczba_osob,
         )
 
+    # Nikt nie znika z wyniku: osoby bez znanej zmiany są w sekcji „0” z powodem
+    def test_osoby_bez_znanej_zmiany_sa_widoczne(self):
+        def osoba(nazwisko, zmiana):
+            return Pracownik.objects.create(
+                imie='X', nazwisko=nazwisko, dzial='Outbound', departament='ZZ', zmiana=zmiana)
+        def agencyjna(nazwisko, grupa):
+            return PracownikAPT.objects.create(imie='X', nazwisko=nazwisko, grupa=grupa)
+        osoba('Przydzielona', 'A')
+        nieznana = osoba('Nieznana', 'E')
+        pusta = agencyjna('Pusta', '')
+        zla = agencyjna('Zla', 'X-1')
+        brygada_d = agencyjna('BrygadaD', 'D-1')
+        self._zapotrzebowanie(self.akt, zmiana=1, liczba_osob=1)
+
+        sekcja = _wykonaj_przydzial(self.plan)['0']['__fillers__']
+        powody = {(w['apt'], w['pk']): w['powod'] for w in sekcja['pracownicy']}
+        self.assertEqual(powody, {
+            (False, nieznana.pk): 'no_shift', (True, pusta.pk): 'no_shift',
+            (True, zla.pk): 'no_shift', (True, brygada_d.pk): 'no_match',
+        })
+        self.assertEqual(sekcja['powody'], {'nieobecny': 0, 'capacity': 0, 'no_match': 1, 'no_shift': 3})
+        self.assertEqual(sekcja['wymagana'], 4)
+
+    # Osoba z agencji bez grupy, która dostała wolne miejsce, nie jest pokazana drugi raz
+    def test_apt_bez_grupy_z_miejscem_nie_jest_nieprzydzielony(self):
+        apt = PracownikAPT.objects.create(imie='X', nazwisko='Pusta', grupa='')
+        self._zapotrzebowanie(self.akt, zmiana=1, liczba_osob=1)
+        dane = _wykonaj_przydzial(self.plan)
+        self.assertEqual([w['pk'] for w in dane['1'][str(self.akt.pk)]['pracownicy']], [apt.pk])
+        self.assertNotIn('0', dane)
+
     # Jedno miejsce, dwie osoby: wygrywa ta z właściwego działu, choć druga ma ocenę 50
     def test_a_zgodny_dzial_wygrywa_mimo_nizszej_kompetencji(self):
         dobry_dzial = Pracownik.objects.create(

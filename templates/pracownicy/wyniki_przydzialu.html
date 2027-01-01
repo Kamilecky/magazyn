@@ -18,6 +18,7 @@
 {% endblock %}
 
 {% block content %}
+{# Nagłówek: nazwa planu, czas obliczenia i przyciski #}
 <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
   <div>
     <h4 class="mb-0"><i class="bi bi-table me-2 text-success"></i>Wyniki przydziału</h4>
@@ -43,6 +44,7 @@
   </div>
 </div>
 
+{# Komunikaty po ostatniej akcji #}
 {% if messages %}
   {% for msg in messages %}
   <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">
@@ -108,7 +110,9 @@
         {% if lit == 'A' %}bg-success{% elif lit == 'B' %}bg-primary{% elif lit == 'D' %}text-white{% else %}bg-danger{% endif %}"
         style="font-size:.72rem{% if lit == 'D' %};background-color:#7c3aed{% endif %}">{{ lit }}</span>
       {% endif %}{% endwith %}
-      <span class="badge bg-success ms-1">{{ zd.total_pracownicy }}</span>
+      {# W „Bez zmiany” nikt nie ma przydziału, więc pokazujemy liczbę osób bez miejsca #}
+      {% if zmiana_int == 0 %}<span class="badge bg-secondary ms-1">{{ zd.total_fillers }}</span>
+      {% else %}<span class="badge bg-success ms-1">{{ zd.total_pracownicy }}</span>{% endif %}
     </button>
   </li>
   {% endfor %}
@@ -143,6 +147,7 @@
           </span>
           <span class="badge bg-secondary">{{ akt.przydzielono }}</span>
         </div>
+        {# Ile osób zostało bez miejsca i dlaczego #}
         {% if akt.powody %}
         <div class="px-3 pt-2 pb-1 d-flex flex-wrap gap-3" style="font-size:.78rem;border-bottom:1px solid var(--bs-border-color)">
           {% if akt.powody.nieobecny %}
@@ -162,8 +167,15 @@
             <span>— brak dopasowania do aktywności tej zmiany</span>
           </span>
           {% endif %}
+          {% if akt.powody.no_shift %}
+          <span class="text-secondary d-flex align-items-center gap-1">
+            <i class="bi bi-question-circle"></i>{{ akt.powody.no_shift }}
+            <span>— brak lub nieznana litera zmiany, uzupełnij ją w pliku</span>
+          </span>
+          {% endif %}
         </div>
         {% endif %}
+        {# Etatowi bez miejsca. Kolor etykiety zależy od powodu, (N) = nieobecny #}
         {% if akt.pracownicy_etat %}
         <div class="px-3 pt-2 pb-1">
           <div class="small text-muted fw-semibold mb-1">
@@ -176,7 +188,7 @@
                   {% elif prac.powod == 'capacity' %}border text-dark osoba-brak-miejsc
                   {% else %}bg-light text-secondary border border-secondary-subtle{% endif %}"
                   style="font-size:.78rem"
-                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.sektor %} · {{ prac.sektor }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% elif prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% endif %}"
+                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.sektor %} · {{ prac.sektor }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% elif prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% elif prac.powod == 'no_shift' %} · Brak lub nieznana litera zmiany{% if prac.zmiana_grupa %}: {{ prac.zmiana_grupa }}{% endif %}{% endif %}"
                   data-bs-toggle="tooltip">
               {{ prac.imie|first }}. {{ prac.nazwisko }}{% if prac.nieobecny %} (N){% endif %}{% if prac.sektor %}<span class="badge ms-1 text-white" style="font-size:.6rem;padding:.15em .35em;background-color:#6b7280">{{ prac.sektor }}</span>{% endif %}
             </span>
@@ -184,6 +196,7 @@
           </div>
         </div>
         {% endif %}
+        {# Agencyjni (APT) bez miejsca #}
         {% if akt.pracownicy_apt_list %}
         <div class="px-3 pt-2 pb-2{% if akt.pracownicy_etat %} border-top mt-1{% endif %}">
           <div class="small text-muted fw-semibold mb-1">
@@ -193,7 +206,7 @@
             {% for prac in akt.pracownicy_apt_list %}
             <span class="badge fw-normal border border-warning text-dark osoba-apt"
                   style="font-size:.78rem"
-                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% endif %} · APT"
+                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.powod == 'capacity' %} · Pasujące aktywności zapełnione{% elif prac.powod == 'no_match' %} · Brak dopasowania do aktywności{% elif prac.powod == 'no_shift' %} · Brak lub nieznana litera zmiany{% if prac.zmiana_grupa %}: {{ prac.zmiana_grupa }}{% endif %}{% endif %} · APT"
                   data-bs-toggle="tooltip">
               {{ prac.imie|first }}. {{ prac.nazwisko }} (APT)
             </span>
@@ -275,6 +288,7 @@
         <!-- Lista pracowników -->
         <div class="px-3 py-2">
           <div class="d-flex flex-wrap gap-1">
+            {# Jedna osoba. data-prac-pk mówi skryptowi, czyje szczegóły otworzyć po kliknięciu #}
             {% for prac in akt.pracownicy %}
             <div class="d-inline-flex align-items-center gap-1 border rounded px-2 py-1
                         {% if prac.nieobecny %}border-danger text-danger osoba-nieobecna
@@ -284,6 +298,7 @@
                  data-prac-pk="{% if prac.apt %}apt{% else %}etat{% endif %}-{{ prac.pk }}"
                  title="{{ prac.imie }} {{ prac.nazwisko }}{% if prac.zmiana_grupa %} · {{ prac.zmiana_grupa }}{% endif %}{% if prac.nieobecny %} · NIEOBECNY{% endif %}{% if prac.apt %} · APT{% endif %}">
               <span>{{ prac.imie|first }}. {{ prac.nazwisko }}{% if prac.nieobecny %} <i class="bi bi-x-circle-fill" style="font-size:.75rem"></i>{% endif %}</span>
+              {# Kolor grupy: A zielony, B niebieski, C czerwony, D fioletowy #}
               {% if prac.zmiana_grupa %}
               {% with zg=prac.zmiana_grupa %}
               <span class="badge ms-1
@@ -295,6 +310,7 @@
                     style="font-size:.68rem{% if zg|slice:':1' == 'D' %};background-color:#7c3aed{% endif %}">{{ zg }}</span>
               {% endwith %}
               {% endif %}
+              {# Ocena kompetencji, jeśli osoba ją ma #}
               {% if prac.wynik %}
               <span class="badge bg-success ms-1" style="font-size:.68rem" title="Ocena w grupie procesowej">{{ prac.wynik }}</span>
               {% endif %}

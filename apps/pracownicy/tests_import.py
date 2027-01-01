@@ -19,15 +19,18 @@ from openpyxl import Workbook
 
 from apps.konta.models import Profil
 from .models import (
-    AbsencjaPracownika, Aktywnosc, OcenaAPT, PlanDzienny, Pracownik, PracownikAPT,
+    AbsencjaPracownika, Aktywnosc, KonfiguracjaZmian, OcenaAPT, PlanDzienny, Pracownik, PracownikAPT,
     PrzydzialDzienny, ZapotrzebowanieGodzinowe,
 )
+from .parsers.plan_dzienny import parsuj_plan_dzienny
 from .views.import_apt import _zapisz_pracownikow_apt
 from .views.przydzial import _dept_matches_akt, _znany_departament
 
+# Dzień użyty w grafiku nieobecności
 DZIEN = date(2027, 1, 4)
 
 
+# Zamienia skoroszyt na plik, taki jak wysłany z przeglądarki
 def _plik(wb, nazwa):
     bufor = io.BytesIO()
     wb.save(bufor)
@@ -36,6 +39,7 @@ def _plik(wb, nazwa):
 
 # Plik kompetencji. Osoba: (nazwisko, imię, numer, data zatrudnienia, zmiana, ocena[, departament])
 def _kompetencje(*osoby):
+    # Układ jak w prawdziwym pliku: wiersze 3-5 to nagłówki ocen, od 7. wiersza osoby
     wb = Workbook()
     ws = wb.active
     ws.title = 'Wynik finalny'
@@ -53,6 +57,7 @@ def _kompetencje(*osoby):
 
 # Plik struktury. Arkusz → osoby: (nazwisko, imię, numer, data zatrudnienia, zmiana, czy nieobecna)
 def _struktura(**arkusze):
+    # Układ jak w prawdziwym pliku: nagłówki w 6. wierszu, osoby od 7.
     wb = Workbook()
     wb.remove(wb.active)
     for kod, osoby in arkusze.items():
@@ -65,7 +70,9 @@ def _struktura(**arkusze):
     return _plik(wb, 'struktura.xlsx')
 
 
+# Import pracowników etatowych: dwa pliki, podgląd, zatwierdzenie
 class ImportPracownikowTestCase(TestCase):
+    # Jedno konto HR wspólne dla wszystkich testów
     @classmethod
     def setUpTestData(cls):
         cls.hr = User.objects.create_user('hr')
@@ -82,9 +89,11 @@ class ImportPracownikowTestCase(TestCase):
         self.addCleanup(ustawienia.disable)
         self.client.force_login(self.hr)
 
+    # Udaje wysłanie formularza importu
     def _wyslij(self, **dane):
         return self.client.post(reverse('import_danych:import_pracownicy'), dane, secure=True)
 
+    # Wgrywa oba pliki i sprawdza, że pojawił się podgląd
     def _podglad(self, kompetencje, struktura):
         odp = self._wyslij(action='upload', plik_kompetencje=kompetencje, plik_struktura=struktura)
         self.assertIn('tmp_uuid', odp.context, [str(m) for m in odp.context['messages']])
@@ -96,6 +105,7 @@ class ImportPracownikowTestCase(TestCase):
         self._wyslij(action='confirm', tmp_uuid=odp.context['tmp_uuid'])
         return ' '.join(odp.context['ostrzezenia'])
 
+    # Skrót stanu bazy: (zmiana, ocena, liczba nieobecności) każdej osoby
     def _stan(self):
         return {
             (p.zmiana, k.wynik if (k := p.kompetencje.first()) else None, p.absencje.count())
@@ -104,6 +114,7 @@ class ImportPracownikowTestCase(TestCase):
 
     # ── Dane z obu plików ────────────────────────────────────────────────────
 
+    # Ocena pochodzi z pierwszego pliku, a zmiana i nieobecność z drugiego
     def test_dane_z_obu_plikow_trafiaja_do_jednej_osoby(self):
         ostrzezenia = self._importuj(_kompetencje(('Nowak', 'Jan', None, None, 'C', 40)),
                                      _struktura(OB=[('Nowak', 'Jan', None, None, 'B', True)]))
@@ -130,6 +141,7 @@ class ImportPracownikowTestCase(TestCase):
                 self.assertFalse(any(self.tmp.iterdir()))
                 self.assertEqual(Pracownik.objects.get().nazwisko, 'Dotychczasowa')
 
+    # Każdy rodzaj braku ma mieć swoje ostrzeżenie
     def test_podglad_ostrzega_o_brakach(self):
         for i in range(10):
             Pracownik.objects.create(imie='X', nazwisko=f'Stary{i}')
@@ -168,6 +180,7 @@ class ImportPracownikowTestCase(TestCase):
         self.assertEqual(self._stan(), {('A', 10, 0), ('B', 50, 1)})
         self.assertIn('Nowak Jan: ta osoba występuje 2 razy', ostrzezenia)
 
+    # Brak numeru: osoby odróżnia data zatrudnienia, nawet gdy są w różnych arkuszach
     def test_imiennicy_bez_numeru_rozpoznani_po_dacie_zatrudnienia(self):
         d1, d2 = date(2020, 1, 1), date(2024, 5, 6)
         self._importuj(
@@ -175,6 +188,7 @@ class ImportPracownikowTestCase(TestCase):
             _struktura(OB=[('Nowak', 'Jan', None, d2, 'B', True)], FF=[('Nowak', 'Jan', None, d1, 'A', False)]))
         self.assertEqual(self._stan(), {('A', 10, 0), ('B', 50, 1)})
 
+    # Brak numeru i daty: pozostaje litera zmiany
     def test_imiennicy_bez_numeru_i_daty_rozpoznani_po_zmianie(self):
         self._importuj(
             _kompetencje(('Nowak', 'Jan', None, None, 'A', 10), ('Nowak', 'Jan', None, None, 'B', 50)),
@@ -198,11 +212,14 @@ class ImportPracownikowTestCase(TestCase):
         self.assertIn('połączono w jedną osobę', ostrzezenia)
 
 
+# Import pracowników agencyjnych (APT)
 class ImportAptTestCase(TestCase):
+    # Przykładowa osoba z agencji z jedną oceną
     def _osoba(self, agencja, ocena, nazwisko='Nowak'):
         return {'nazwisko': nazwisko, 'imie': 'Jan', 'nazwa_agencji': agencja, 'plec': '', 'grupa': '',
                 'oceny': {'1': ocena}}
 
+    # Agencja → (numer rekordu, ocena)
     def _stan(self):
         return {o.pracownik_apt.nazwa_agencji: (o.pracownik_apt_id, o.ocena) for o in OcenaAPT.objects.all()}
 
@@ -217,6 +234,7 @@ class ImportAptTestCase(TestCase):
         self.assertEqual(PracownikAPT.objects.get(pk=przed['X'][0]).oceny.get().ocena, 3)
         self.assertEqual(PracownikAPT.objects.get(pk=przed['Y'][0]).oceny.get().ocena, 4)
 
+    # Kto zniknął z pliku, znika też z bazy. Jego imiennik zostaje
     def test_osoba_spoza_pliku_jest_usuwana(self):
         _zapisz_pracownikow_apt({'pracownicy_apt': [self._osoba('X', 1), self._osoba('Y', 2)]})
         wynik = _zapisz_pracownikow_apt({'pracownicy_apt': [self._osoba('Y', 2)]})
@@ -224,13 +242,16 @@ class ImportAptTestCase(TestCase):
         self.assertEqual(PracownikAPT.objects.get().nazwa_agencji, 'Y')
 
 
+# Rozpoznawanie kodu departamentu z Excela
 class KodDepartamentuTestCase(SimpleTestCase):
+    # „OB.” z kropką to nadal Outbound
     def test_kropka_spacje_i_wielkosc_liter_nie_maja_znaczenia(self):
         for kod in ('OB', 'OB.', ' ob. ', 'Ob'):
             with self.subTest(kod):
                 self.assertTrue(_dept_matches_akt(kod, 'Outbound'))
                 self.assertFalse(_dept_matches_akt(kod, 'Zwroty'))
 
+    # Pusty kod i agencje są w porządku, a „#N/A” ma wywołać ostrzeżenie
     def test_znane_i_nieznane_kody(self):
         for kod in ('', None, 'OB.', 'FF', 'APT 3'):
             self.assertTrue(_znany_departament(kod), kod)
@@ -238,6 +259,7 @@ class KodDepartamentuTestCase(SimpleTestCase):
             self.assertFalse(_znany_departament(kod), kod)
 
 
+# Szybkość strony z listą planów
 class ListaPlanowTestCase(TestCase):
     # Duży wynik przydziału nie może być pobierany na listę (to on ją spowalniał)
     def test_lista_nie_pobiera_wyniku_przydzialu(self):
@@ -256,3 +278,51 @@ class ListaPlanowTestCase(TestCase):
         wynik = {p.nazwa_pliku: (p.total_aktywnosci, p.total_rekordow) for p in odp.context['plany']}
         self.assertEqual(wynik, {'p.xlsx': (1, 2), 'bez-przydzialu.xlsx': (0, 0)})
         self.assertContains(odp, 'Wyniki przydziału')
+
+
+# Zakładka „Inne” na liście pracowników
+class ListaPracownikowTestCase(TestCase):
+    # „Inne” pokazuje tylko osoby bez arkusza, a „Wszystkie” nadal wszystkich
+    def test_zakladka_inne_pokazuje_tylko_osoby_bez_arkusza(self):
+        self.client.force_login(User.objects.create_superuser('szef', password='x'))
+        Pracownik.objects.create(imie='A', nazwisko='ZArkusza', arkusz='Struktura FF')
+        Pracownik.objects.create(imie='B', nazwisko='BezArkusza')
+        adres = reverse('pracownicy:lista')
+        odp = self.client.get(adres, secure=True)
+        self.assertEqual(len(odp.context['pracownicy']), 2)
+        inne = next(t for t in odp.context['arkusze_tabs'] if t['skrot'] == 'Inne')
+        odp = self.client.get(adres, {'arkusz': inne['value']}, secure=True)
+        self.assertEqual([p.nazwisko for p in odp.context['pracownicy']], ['BezArkusza'])
+
+
+# Import planu dziennego
+class ImportPlanuTestCase(TestCase):
+    # Formularz zaznacza litery zapisane w bazie, także po błędzie wgrywania
+    def test_formularz_pokazuje_zapisane_litery(self):
+        self.client.force_login(User.objects.create_superuser('szef', password='x'))
+        cfg = KonfiguracjaZmian.pobierz()
+        cfg.zmiana_1, cfg.zmiana_2, cfg.zmiana_3 = 'C', 'A', 'B'
+        cfg.save()
+        adres = reverse('import_danych:import_plan_zmianowy')
+        zly_plik = {'action': 'upload', 'plik': SimpleUploadedFile('plan.txt', b'x')}
+        for odp in (self.client.get(adres, secure=True),
+                    self.client.post(adres, {'action': 'upload'}, secure=True),
+                    self.client.post(adres, zly_plik, secure=True)):
+            html = odp.content.decode()
+            wybrane = [html.split(f'id="sel_{i}"')[1].split(' selected')[0][-2] for i in (1, 2, 3)]
+            self.assertEqual(wybrane, ['C', 'A', 'B'])
+
+    # Błąd formuły w godzinach: jedno ostrzeżenie na zmianę, z listą godzin
+    def test_blad_formuly_w_godzinach_daje_ostrzezenie(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = 'PLAN NEW'
+        ws.append(['Outbound', 'Bufor'])
+        wiersz = ['Pakowanie'] + [None] * 40
+        wiersz[11], wiersz[12], wiersz[13], wiersz[33] = '#REF!', 3, '#N/A', '#DIV/0!'
+        ws.append(wiersz)
+        wiersze, ostrzezenia = parsuj_plan_dzienny(_plik(wb, 'plan.xlsx'))
+        self.assertEqual(len(ostrzezenia), 2)
+        self.assertIn('zmiana I, godziny: 6, 8.', ostrzezenia[0])
+        self.assertIn('zmiana III, godziny: 22.', ostrzezenia[1])
+        self.assertEqual([wiersze[0].godziny[1][h] for h in (6, 7, 8)], [0, 3, 0])

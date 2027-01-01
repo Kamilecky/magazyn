@@ -1,273 +1,293 @@
-# System Magazynowy — Instrukcja Obsługi
+# System Magazynowy: instrukcja obsługi
+
+Dla osób, które wgrywają pliki, uruchamiają przydział i sprawdzają wyniki. Opis techniczny jest w `DOKUMENTACJA.md`.
 
 ## Spis treści
 
-1. [Pierwsze logowanie](#1-pierwsze-logowanie)
-2. [Nawigacja](#2-nawigacja)
-3. [Lista pracowników etatowych](#3-lista-pracowników-etatowych)
-4. [Lista pracowników APT](#4-lista-pracowników-apt)
-5. [Import danych](#5-import-danych)
-6. [Plany dzienne i przydział](#6-plany-dzienne-i-przydział)
-7. [Wyniki przydziału](#7-wyniki-przydziału)
-8. [Stanowiska](#8-stanowiska)
-9. [Typowe problemy](#9-typowe-problemy)
+1. [Logowanie i role](#1-logowanie-i-role)
+2. [Poruszanie się po programie](#2-poruszanie-się-po-programie)
+3. [Codzienna praca w skrócie](#3-codzienna-praca-w-skrócie)
+4. [Import danych](#4-import-danych)
+5. [Plany dzienne i przydział](#5-plany-dzienne-i-przydział)
+6. [Wyniki przydziału](#6-wyniki-przydziału)
+7. [Lista pracowników](#7-lista-pracowników)
+8. [Macierz procesowa](#8-macierz-procesowa)
+9. [Stanowiska i dashboard obsady](#9-stanowiska-i-dashboard-obsady)
+10. [Dla administratora](#10-dla-administratora)
+11. [Typowe problemy](#11-typowe-problemy)
 
 ---
 
-## 1. Pierwsze logowanie
+## 1. Logowanie i role
 
-Wejdź na `http://127.0.0.1:8000/` i zaloguj się danymi administratora. Po zalogowaniu zostaniesz przekierowany do widoku listy pracowników.
+Otwórz adres aplikacji (na komputerze programisty: `http://127.0.0.1:8000/`), wpisz login i hasło. Po zalogowaniu zobaczysz listę pracowników.
+
+Po 5 błędnych hasłach konto jest blokowane na 15 minut. Wylogujesz się z menu pod swoją nazwą w prawym górnym rogu.
+
+| Co można zrobić | HR | Kierownik | Administrator |
+|---|:---:|:---:|:---:|
+| Przeglądać dane i wyniki | ✔ | ✔ | ✔ |
+| Importować pliki i uruchamiać przydział | ✔ | ✔ | ✔ |
+| Pobierać wyniki do Excela | ✔ | ✔ | ✔ |
+| Dodawać i usuwać notatki | ✔ | ✔ | ✔ |
+| Usuwać pracowników i plany | | | ✔ |
+| Dodawać, zmieniać i usuwać stanowiska | | | ✔ |
+
+Konto bez roli nie widzi żadnych danych. Rolę nadaje administrator.
+
+> Przyciski usuwania i edycji widzi każdy, ale działają tylko administratorowi. Pozostali zobaczą komunikat o braku dostępu.
 
 ---
 
-## 2. Nawigacja
+## 2. Poruszanie się po programie
 
-Lewy panel nawigacyjny zawiera sekcje:
+Menu jest po lewej stronie:
 
-| Sekcja | Zawiera |
+| Sekcja | Pozycja |
 |---|---|
-| **Pracownicy** | Lista etatowców, Lista APT |
-| **Plany dzienne** | Historia planów i przydział |
-| **Import danych** | Trzy okna importu Excel |
-| **Stanowiska** | Katalog stanowisk magazynowych |
-| **Przydziały** | Dashboard obsady (stub) |
+| Pracownicy | Lista pracowników |
+| Plany dzienne | Lista planów dziennych |
+| Workflow | Workflow dodawania danych |
+| Stanowiska | Lista stanowisk |
+| Przydziały | Dashboard obsady |
+| Administracja | Panel admina (tylko rola Administrator) |
+| Pomoc | Instrukcja obsługi, Notatki, Zabezpieczenia |
 
-Sidebar można zwinąć do paska ikon — kliknij strzałkę `«` u dołu panelu. Stan zapamiętywany jest w przeglądarce.
+- **Zwiń** na górze menu zostawia same ikony.
+- **Słońce / księżyc** w prawym górnym rogu przełącza tryb jasny i ciemny.
+- **Notatki** są wspólne. Każdy użytkownik z rolą widzi wszystkie i może usunąć każdą, także cudzą.
+
+Program zapamiętuje w przeglądarce zwinięcie menu i wybrany tryb.
 
 ---
 
-## 3. Lista pracowników etatowych
+## 3. Codzienna praca w skrócie
 
-Link: **Zaimportowani pracownicy** w sekcji „Pracownicy".
+Kliknij **Workflow dodawania danych**. Program przeprowadzi Cię przez cztery kroki:
 
-### Kolumny tabeli
+1. **Pracownicy etatowi**: wgranie dwóch plików, kompetencji i struktury.
+2. **Pracownicy APT**: wgranie listy osób z agencji.
+3. **Macierz kompetencji**: sprawdzenie, czy oceny się wczytały, i przycisk **Dalej: Plan dzienny**.
+4. **Plan dzienny**: wybór daty i wgranie planu.
 
-| Kolumna | Opis |
+Potem na liście planów kliknij **Przypisz pracowników**. Otworzą się wyniki.
+
+Każdy import ma dwa etapy. **Parsuj i podejrzyj** tylko pokazuje, co jest w pliku. Dane zmieniają się dopiero po kliknięciu **Zatwierdź**.
+
+---
+
+## 4. Import danych
+
+Program przyjmuje wyłącznie pliki `.xlsx`, standardowo do 10 MB.
+
+### 4.1 Pracownicy etatowi
+
+Gdzie: **Workflow**, krok 1, albo przycisk **Import pracowników** na liście pracowników.
+
+Potrzebne są **zawsze oba pliki**:
+
+| Plik | Co z niego bierzemy |
 |---|---|
-| Nr ewid. | Numer ewidencyjny z pliku KOMPETENCJE |
-| Nazwisko / Imię | Pełne dane pracownika |
-| **Przynależność** | Badge `Etat` (zielony) lub `APT` (żółty) — wskazuje, czy pracownik jest stałym pracownikiem etatowym czy agencyjnym (na podstawie pola `departament`) |
-| Data zatr. | Data zatrudnienia |
-| Stanowisko | Stanowisko magazynowe |
-| Strefa | Strefa w magazynie |
-| Dział | Dział pracownika; najedź, by zobaczyć top 4 kompetencje |
-| Zmiana / Gr. zm. | Zmiana (I/II/III/D) i kod grupy zmiany |
-| Przełożony | Bezpośredni przełożony |
-| Absencje | Zarejestrowane absencje; wyświetlane max 3 + licznik pozostałych |
-| Komp. | Liczba kompetencji; kliknij, by zobaczyć pełną listę w oknie modalnym |
+| `KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx` | oceny od 0 do 50 i kod departamentu |
+| `Struktura___Grafik___Absencje_NEW.xlsx` | dział, zmianę, grupę zmianową i nieobecności |
 
-### Filtry
+1. Wybierz oba pliki i kliknij **Parsuj i podejrzyj**.
+2. Porównaj nowe liczby z podpisem „teraz w bazie” i przeczytaj ostrzeżenia.
+3. Jeśli wszystko się zgadza, kliknij **Zatwierdź — zastąp wszystkich pracowników**.
 
-**Pole wyszukiwania** — wpisz fragment imienia lub nazwiska; lista odświeża się automatycznie po wpisaniu.
+> **Uwaga:** zatwierdzenie usuwa całą dotychczasową listę i zapisuje nową. Tego nie da się cofnąć.
 
-**Zakładki arkuszy** (nad tabelą) — kliknij zakładkę (np. `IB`, `FF`, `OB`), by zobaczyć tylko pracowników z danego arkusza Struktury. Zakładka `Wszyscy` przywraca pełną listę.
+**Co oznaczają ostrzeżenia**
 
-**Panel filtrów** — po prawej stronie pola wyszukiwania:
-- **Tylko z absencjami** — toggle; włączony pokazuje wyłącznie pracowników z przynajmniej jedną absencją
-- **Typ: Etat / APT** — dwa checkboxy:
-  - zaznacz **Etat** → pokaż tylko pracowników etatowych (bez agencyjnych)
-  - zaznacz **APT** → pokaż tylko pracowników agencyjnych
-  - oba lub żaden → wszyscy pracownicy
-
-Filtry można łączyć. Przycisk `× Wyczyść filtr` (pojawia się gdy filtry aktywne) resetuje wszystkie parametry.
-
-**Filtry kolumnowe** — dodatkowy wiersz pod nagłówkami tabeli pozwala zawężać wyniki kolumna po kolumnie.
-
----
-
-## 4. Lista pracowników APT
-
-Link: **Lista APT** w sekcji „Pracownicy".
-
-Wyświetla pracowników tymczasowych (agencyjnych) zaimportowanych z osobnego pliku APT. Kolumny: nazwisko, imię, agencja, płeć, grupa zmiany.
-
-Filtruj po agencji klikając zakładkę nad tabelą. Pole wyszukiwania działa identycznie jak na liście etatowej.
-
----
-
-## 5. Import danych
-
-### 5.1 Import planu zmianowego
-
-Link: **Import planu zmianowego** w sekcji „Import danych".
-
-1. Kliknij **Wybierz plik** i wskaż plik `Plan_dzienny_NEW.xlsx`.
-2. Kliknij **Wgraj i podejrzyj** — zobaczysz podgląd tabeli z zapotrzebowaniem podzielonym na działy i zmiany.
-3. Sprawdź dane (liczby w kolumnach godzinowych).
-4. Kliknij **Zatwierdź import** — plan zostanie zapisany i pojawi się na liście planów.
-
-> Jeśli kolumna godzinowa zawiera `#DIV/0!`, system traktuje ją jako 0 i informuje ostrzeżeniem.
-
----
-
-### 5.2 Import pracowników (etatowych i agencyjnych z Kompetencji)
-
-Link: **Import pracowników** w sekcji „Import danych".
-
-**Wymagane pliki (zawsze oba razem):**
-
-| Plik | Zawartość |
+| Ostrzeżenie | Co zrobić |
 |---|---|
-| `KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx` | Dane pracowników, departament, grupy zmian, macierz kompetencji + oceny |
-| `Struktura___Grafik___Absencje_NEW.xlsx` | Dane kadrowe, grupy zmian, absencje; osobne arkusze per sektor (IB/OB/FF/ZW/PR) |
+| Liczba pracowników lub kompetencji spadnie | Sprawdź, czy plik jest pełny i aktualny |
+| Nie ma żadnych absencji | Bez nich wszyscy będą uznani za obecnych. Sprawdź kolumny z datami |
+| Brak w pliku struktury | Te osoby nie będą mieć działu, zmiany ani nieobecności |
+| Bez żadnej oceny | Osoby są w strukturze, ale nie mają ocen w pliku kompetencji |
+| Nieznany kod departamentu | Popraw kod w Excelu. Znane to IN, OB, FF, ZW, PR i APT |
+| Ta osoba występuje kilka razy | Sprawdź, czy to różne osoby, czy powtórzony wiersz |
+| Wpis w dwóch arkuszach połączono | Jeśli to dwie osoby, uzupełnij numery ewidencyjne |
 
-> **Ważne:** Plik Struktury może zawierać zarówno pracowników etatowych (arkusze `Struktura IN/OB/FF/ZW/PR`) jak i agencyjnych (ci z polem `departament = APT 1/2/3/4`). System rozróżnia ich po tym polu — agencyjni są obsługiwani osobno w algorytmie przydziału.
+**Osoby o tym samym imieniu i nazwisku** są zapisywane osobno. Program łączy ich dane z obu plików po numerze ewidencyjnym, a gdy go brakuje, po dacie zatrudnienia, zmianie i dziale. Bez numeru może się pomylić, dlatego warto go uzupełnić w Excelu.
 
-Przebieg:
-1. Wybierz oba pliki. Import tylko jednego jest zablokowany, bo skasowałby dane z drugiego.
-2. Kliknij **Wgraj i podejrzyj** → podgląd z liczbą pracowników, kompetencji i absencji oraz porównaniem z obecną bazą. Przeczytaj ostrzeżenia: informują m.in. o dużym spadku liczb, osobach z jednego pliku, nieznanym departamencie i powtórzonych nazwiskach.
-3. Kliknij **Zatwierdź** — poprzednia lista pracowników zostanie **całkowicie zastąpiona**.
+### 4.2 Pracownicy APT (z agencji)
 
----
+Gdzie: **Workflow**, krok 2.
 
-### 5.3 Import pracowników APT
+1. W sekcji **Mapowanie kolumn** wpisz, jaki dział oznacza każda z kolumn 1–14, i kliknij **Zapisz mapowanie**. Wystarczy zrobić to raz. Bez mapowania oceny APT nie wpływają na przydział.
+2. Wybierz plik `PracownicyAPT_list_ver_02_NEW.xlsx` i kliknij **Parsuj i podejrzyj**.
+3. Sprawdź podgląd i kliknij **Zatwierdź — zastąp wszystkich pracowników APT**.
 
-Link: **Import pracowników APT** w sekcji „Import danych".
+Nowe osoby są dodawane, obecne aktualizowane, a osoby, których nie ma w pliku, usuwane.
 
-**Krok 1 — mapowanie kolumn:**
-Zanim zaczniesz, przypisz numery kolumn (1–14) pliku APT do nazw działów. Kliknij **Konfiguracja kolumn**, wypełnij formularz i zapisz.
+Listę osób z agencji otworzysz przyciskiem **Pracownicy APT** na tym samym ekranie.
 
-**Krok 2 — import pliku:**
-Wskaż plik `PracownicyAPT*.xlsx`, kliknij **Wgraj i podejrzyj**, a następnie **Zatwierdź**. Poprzednia lista APT zostanie zastąpiona.
+### 4.3 Plan dzienny
 
----
+Gdzie: **Workflow**, krok 4, albo przycisk **Import planu zmianowego** na liście planów.
 
-## 6. Plany dzienne i przydział
+1. **Litery zmian:** wskaż, która brygada (A, B, C) pracuje na zmianie I, II i III, i kliknij **Zapisz konfigurację**. Ustawienie obowiązuje aż do następnej zmiany.
+   > Listy wyboru pokazują litery zapisane teraz. Jeśli się zgadzają, przejdź do następnego punktu.
+2. **Data planu:** wybierz dzień, którego dotyczy plan. Na jej podstawie program sprawdza nieobecności.
+3. Wybierz plik `Plan_dzienny_NEW.xlsx` i kliknij **Parsuj i podejrzyj**.
+4. Sprawdź podgląd i kliknij **Zatwierdź i zapisz do bazy**.
 
-Link: **Plany dzienne** w sekcji nawigacji.
+**Ostrzeżenie „Błąd formuły w liczbie osób”** oznacza, że w Excelu jest np. `#REF!`, a program policzy w tych godzinach 0 osób. Popraw formułę i wgraj plik jeszcze raz. W przeciwnym razie czynność dostanie za mało ludzi.
 
-### Kafelek planu
-
-Każdy zaimportowany plan wyświetlany jest jako kafelek z:
-- Nazwą pliku i datą importu
-- Datą planu (jeśli rozpoznano z nazwy pliku)
-- Liczbą aktywności i rekordów godzinowych
-- Statusem przydziału (jeśli był uruchomiony): czas ostatniego przeliczenia
-
-**Przyciski:**
-- **Przydziel** (lub **Przelicz ponownie**) — uruchamia algorytm przydziału
-- **Wyniki** (widoczny gdy przydział istnieje) — otwiera stronę wyników
-
-### Jak działa przydział
-
-Po kliknięciu **Przydziel** system wykonuje automatyczny przydział pracowników do aktywności. Od wersji z sierpnia 2026 silnik przydziału to matematyczny optymalizator (NetworkX, przepływ o minimalnym koszcie), a nie prosty algorytm krok-po-kroku — ale zasady, którymi się kieruje, są proste i mają ścisłą kolejność ważności:
-
-1. **Wczytuje dane** z bazy: plan, pracownicy, kompetencje, oceny, absencje.
-
-2. **Rozróżnia pracowników:**
-   - **Etatowi** — pracownicy stali (departament `FF`, `IN`, `OB`, `ZW`, `PR` lub pusty). Pracownicy z `departament = APT*` są wykluczeni z tej puli.
-   - **APT** — pracownicy agencyjni z osobnego importu APT (model `PracownikAPT`)
-   - **Nieobecni** — pracownicy z absencją w dniu planu (tylko jeśli plan ma datę)
-
-3. **Trzy zasady w ścisłej kolejności ważności (wyższa zasada zawsze bije niższą):**
-
-   **Zasada 1 — zmiana (A/B/C/D), warunek bezwzględny:**
-   Pracownik przypisany do zmiany A może trafić wyłącznie do aktywności zmiany A tego dnia. To nie jest "preferencja" ani "kara" — pracownik z niepasującą zmianą w ogóle nie jest brany pod uwagę dla danej aktywności, więc nigdy nie trafi do złej zmiany, nawet gdyby był jedynym kandydatem.
-
-   **Zasada 2 — zgodność działu:**
-   Spośród pracowników z pasującą zmianą, system w pierwszej kolejności wybiera tych, których dział pasuje do działu/nagłówka danej aktywności (dopuszczalne drobne różnice nazewnictwa — literówki, skróty, wielkość liter). Pracownik z niepasującym działem może zostać przydzielony **tylko jako rozwiązanie awaryjne**, gdy brakuje jakiegokolwiek kandydata z właściwego działu na dane miejsce.
-
-   **Zasada 3 — ocena kompetencji:**
-   Dopiero pomiędzy pracownikami, którzy przeszli obie powyższe zasady, o kolejności decyduje ocena z macierzy kompetencji — wyższa ocena, większy priorytet. Żadna, nawet najwyższa, ocena kompetencji nie może „przebić" niezgodności działu z Zasady 2.
-
-   **APT zawsze na końcu:** dopiero gdy wszyscy pasujący etatowi pracownicy zostali rozdysponowani na dane miejsca (wg Zasad 1–3), pracownicy APT wypełniają pozostałe wolne miejsca wg swojej oceny. APT nigdy nie zajmuje miejsca etatowemu — nawet jeśli ma wyższą ocenę.
-
-4. **Zmiana D (specjalna):**
-   Dotyczy pracowników z grupą zmiany zaczynającą się na `D`. Obejmuje aktywności z działów PRASA i KDR. Przetwarzana osobno po zmianach I–III, wg tych samych trzech zasad.
-
-5. **Pracownicy bez przypisanej zmiany** (nie mają ani `zmiana`, ani `zmiana_grupa`) są zwolnieni z Zasady 1 i mogą wypełnić wolne miejsce w dowolnej zmianie I–III — to świadomy wyjątek, nie błąd.
-
-6. **Nieprzydzieleni** trafiają do sekcji „bez przypisanej aktywności" z wyjaśnieniem powodu (patrz sekcja 7.3).
+**Na co uważać**, bo program o tym nie ostrzega:
+- gdy ta sama czynność występuje w dziale dwa razy, zapisywany jest tylko pierwszy wiersz;
+- gdy nie ma arkusza „PLAN NEW”, czytany jest ten, który był otwarty przy zapisie pliku.
 
 ---
 
-## 7. Wyniki przydziału
+## 5. Plany dzienne i przydział
 
-Link: **Wyniki** przy danym planie lub `.../<pk>/wyniki/`.
+Gdzie: **Lista planów dziennych**. Każdy plan ma kartę z nazwą pliku, datą, liczbą czynności i przyciskami:
 
-### 7.1 Podsumowanie — kafelki zmian
+| Przycisk | Działanie |
+|---|---|
+| **Przypisz pracowników** | pierwszy przydział dla planu |
+| **Wyniki przydziału** | otwiera zapisany wynik |
+| zielona ikona Excela | pobiera wynik jako plik |
+| strzałka w kółku | liczy od nowa i nadpisuje poprzedni wynik |
+| **Usuń plan** | usuwa plan i jego wynik (tylko administrator) |
 
-Na górze strony cztery kafelki (Zmiana I, II, III, D) z liczbą:
-- przypisanych pracowników (liczba zielona)
-- nieprzypisanych (liczba czerwona, jeśli > 0)
+Po nowym imporcie pracowników albo zmianie liter zmian **przelicz przydział ponownie**. Zapisany wynik sam się nie zaktualizuje.
 
-### 7.2 Zakładki zmian
+### Jak program wybiera osoby
 
-Kliknij zakładkę **Zm. I**, **Zm. II**, **Zm. III** lub **Zm. D**, żeby zobaczyć wyniki dla danej zmiany. Liczba w badge zakładki = suma pracowników przydzielonych + nieprzydzielonych.
+Liczba miejsc to największa liczba osób potrzebna w jednej godzinie zmiany, zaokrąglona w górę. Program najpierw stara się obsadzić jak najwięcej miejsc, a osoby wybiera według trzech zasad. Wcześniejsza zawsze jest ważniejsza:
 
-### 7.3 Tabela aktywności
+1. **Zmiana.** Osoba z brygady A pracuje tylko na zmianie brygady A. Od tej zasady nie ma odstępstw.
+2. **Dział.** Najpierw osoby z pasującego działu lub departamentu. Osoba z innego działu dostaje miejsce tylko wtedy, gdy inaczej zostałoby puste.
+3. **Ocena.** Spośród nich wygrywa wyższa ocena w podobnych czynnościach.
 
-Dla każdej aktywności:
-
-**Nagłówek aktywności:**
-- Nazwa aktywności i działu
-- Ikona ostrzeżenia `⚠` gdy faktyczna obsada < wymaganej
-- Badge `przydzielono / wymagana` (czerwony przy niedoborze)
-
-**Tabela godzinowa Plan/Fakt:**
-- Wiersz **Plan** = wymagana liczba osób dla każdej godziny (komórki czerwone gdy > obsada)
-- Wiersz **Fakt** = faktyczna liczba przydzielonych
-- Zakres godzin zależy od zmiany (Zm. I: 6–13, Zm. II: 14–21, Zm. III: 22–5)
-
-**Lista pracowników:**
-Każdy pracownik ma:
-- Badge z kodem grupy zmiany: A=zielony, B=niebieski, C=czerwony, D=fioletowy
-- Badge `APT` (żółty) — jeśli pracownik agencyjny
-- Badge `N` — jeśli nieobecny w dniu planu (absencja)
-- Tooltip (najedź myszą) z pełnym imieniem, grupą, ewentualną absencją
-
-### 7.4 Sekcja „bez przypisanej aktywności"
-
-Pojawia się gdy dla danej zmiany są pracownicy nieprzydzieleni do żadnej aktywności.
-
-**Legenda powodów** (nad listą): liczniki pokazują ile pracowników ma dany powód:
-
-| Kolor badge | Powód | Znaczenie |
-|---|---|---|
-| Czerwony `(N)` | Nieobecny | Pracownik ma zarejestrowaną absencję w dniu planu |
-| Pomarańczowy | Aktywności pełne | Pracownik pasuje do co najmniej jednej aktywności zmiany, ale wszystkie miejsca są zajęte |
-| Szary | Brak dopasowania | Pracownik nie pasuje do żadnej aktywności tej zmiany (inny dział, inne kompetencje) |
-
-**Etatowi** i **APT** wyświetlani w osobnych grupach.
-
-**Skrót sektora** (np. `FF`, `OB`, `IN`) widoczny przy każdym etatowcu jako mały szary chip. Pełna informacja dostępna w tooltipie (najedź myszą).
-
-> Sekcja „aktywności pełne" NIE oznacza błędu algorytmu — to normalne zjawisko, gdy plan wymaga mniej osób niż dostępnych pracowników danej zmiany i działu. Ważne: APT nie może być przyczyną zajęcia miejsca etatowemu.
+Dodatkowo:
+- **Etatowi mają pierwszeństwo przed APT**, nawet gdy osoba z agencji ma wyższą ocenę.
+- **Nieobecni** w dniu planu są pomijani. Plan bez daty traktuje wszystkich jako obecnych.
+- **Osoby bez wpisanej zmiany** wypełniają miejsca, które zostały na zmianach I–III.
+- **APT bez miejsca na swojej zmianie** mogą trafić na inną zmianę I–III.
+- **Zmiana D** obejmuje prace Prasa/KDR i jest liczona osobno, po zmianach I–III. Jej czynności są liczone także na zmianach I–III, więc ta sama praca może dostać obsadę dwa razy.
 
 ---
 
-## 8. Stanowiska
+## 6. Wyniki przydziału
 
-Link: **Lista stanowisk**.
+### Góra strony
 
-Katalog stanowisk magazynowych z parametrami fizycznymi (siła dźwigania, intensywność chodzenia, praca na stojąco itp.). Podgląd listy i szczegółów dostępny dla każdej zalogowanej roli; dodawanie, edycja i usuwanie stanowisk wymaga roli **admin**.
+- **Pobierz Excel**, **Przelicz ponownie** i powrót do planów.
+- **Nazwy działów do sprawdzenia** pojawiają się, gdy dwie nazwy są podobne, ale program nie ma pewności, że to ten sam dział. Kliknij, aby rozwinąć listę.
+- **Karty zmian** pokazują liczbę przypisanych osób i osób bez aktywności.
+
+Zakładki **Zm. 1**, **Zm. 2**, **Zm. 3** i **Zm. D** zawierają szczegóły. Zielona liczba to osoby przypisane. Zakładka **Zm. D** jest widoczna tylko wtedy, gdy są pracownicy z brygady D, a **Bez zmiany**, gdy ktoś z pustą lub nieznaną literą zmiany nie dostał miejsca. Szara liczba przy niej to liczba takich osób.
+
+### Czynność
+
+- Liczba `3 / 4` oznacza 3 przydzielone osoby na 4 potrzebne. Zielony nagłówek to komplet, żółty z wykrzyknikiem to braki.
+- W tabeli **Plan** to potrzeba w danej godzinie, a **Fakt** to liczba przydzielonych osób. Czerwone pole oznacza za mało ludzi.
+- Kolor grupy: A zielony, B niebieski, C czerwony, D fioletowy. Osoby z agencji mają żółtą etykietę **APT**.
+
+Kliknij, aby zobaczyć szczegóły:
+
+| Kliknij w | Zobaczysz |
+|---|---|
+| nazwę czynności | podobne czynności oraz przydzielone osoby z oceną |
+| nazwę działu | grupy prac w tym dziale |
+| osobę | jej najlepsze kompetencje i miejsca w rankingach |
+
+### Osoby bez przypisanej aktywności
+
+| Kolor | Powód |
+|---|---|
+| Czerwony, `(N)` | nieobecność w dniu planu |
+| Pomarańczowy | osoba pasuje, ale miejsca są już zajęte |
+| Szary | żadna czynność na tej zmianie nie pasuje albo brakuje prawidłowej litery zmiany |
+
+Osoby z agencji są w osobnej grupie, na żółto. Powód zobaczysz po najechaniu myszą.
+
+> Pomarańczowy nie oznacza błędu. Po prostu plan potrzebuje mniej osób, niż jest dostępnych.
+
+### Plik Excel
+
+| Arkusz | Zawartość |
+|---|---|
+| Podsumowanie | potrzeby, obsada i braki na każdej zmianie |
+| Przydział | jeden wiersz na przydzieloną osobę. Kolumna **Dział zgodny** = NIE wskazuje osoby spoza działu |
+| Obsadzenie | jeden wiersz na czynność, z brakami i nazwiskami |
+| Nieprzydzieleni | osoby bez miejsca i powód |
+| Ostrzeżenia | podobne nazwy działów, tylko gdy takie są |
 
 ---
 
-## 9. Typowe problemy
+## 7. Lista pracowników
 
-### Brak zakładki „Zm. D" lub pusta
+Pokazuje osoby z importu pracowników, po 50 na stronie. Są tu także osoby z agencji, jeśli były w pliku kompetencji.
 
-Zmiana D dotyczy tylko aktywności z działów PRASA i KDR. Jeśli plan nie zawiera takich aktywności, zakładka będzie pusta. Wymaga też pracowników z grupą zmiany zaczynającą się od litery `D`.
+- Najedź na **Dział**, aby zobaczyć cztery najlepsze kompetencje.
+- Kliknij liczbę w kolumnie **Komp.**, aby zobaczyć wszystkie.
+- Kolumna **Absencje** pokazuje trzy pierwsze daty i liczbę pozostałych.
 
-### Liczba absencji nie zgadza się z planem
+**Filtry** można łączyć:
+- zakładki IN, IB, OB, FF, ZW, PR oznaczają arkusz w pliku struktury;
+- pole wyszukiwania szuka po imieniu lub nazwisku;
+- **Tylko z absencjami** pokazuje osoby z dowolną nieobecnością, a nie tylko dzisiejszą;
+- **Etat** i **APT** zawężają listę do jednej grupy. Oba naraz lub żaden oznaczają wszystkich;
+- pola pod nagłówkami filtrują pojedyncze kolumny.
 
-Absencje sprawdzane są tylko gdy plan ma datę. Jeśli data nie była rozpoznana przy imporcie, pole `data_planu` jest puste — absencje nie będą uwzględniane. Sprawdź datę planu w panelu `/admin/`.
+**Wyczyść filtr** usuwa wszystkie filtry.
 
-### Pracownicy APT widoczni na liście etatowych
+Zakładka **Inne** pokazuje osoby, których nie ma w pliku struktury.
 
-Plik KOMPETENCJE może zawierać pracowników agencyjnych z `departament = APT 1/2/3/4`. Są oni widoczni na liście pracowników z żółtym badge'em `APT` i można ich odfiltrować przez checkbox **APT** w panelu filtrów. W algorytmie przydziału są automatycznie wykluczani z puli etatowych i obsługiwani jako APT.
-
-### Po imporcie zniknęli poprzedni pracownicy
-
-Każdy import pracowników zastępuje **całą** listę. Dlatego oba pliki (KOMPETENCJE i Struktura) trzeba wgrać w jednym imporcie.
-
-Dwie osoby o tym samym imieniu i nazwisku są zapisywane osobno. System łączy ich dane z obu plików po numerze ewidencyjnym, potem po dacie zatrudnienia, zmianie i dziale. Bez numeru dopasowanie może być błędne, więc sprawdź takie osoby po imporcie.
-
-### Błąd przy wgrywaniu pliku
-
-Sprawdź, czy plik jest zapisany w formacie `.xlsx` (nie `.xls` ani `.csv`) i czy ma poprawne nagłówki kolumn (w odpowiednich wierszach). Szczegóły formatu w `DOKUMENTACJA.md` sekcja 12.
+**Wyczyść wszystkich** i kosz przy osobie usuwają dane na stałe (tylko administrator).
 
 ---
 
-*Instrukcja zaktualizowana: 2026-08-03 | System Magazynowy v2.6*
+## 8. Macierz procesowa
+
+Gdzie: **Workflow**, krok 3. Adres: `/pracownicy/macierz-procesowa/`.
+
+- **Ranking pracowników:** kliknij grupę prac, aby zobaczyć do 8 osób z najwyższą średnią oceną (skala 0–50). Kieruj się liczbą, bo niebieski pasek nawet przy najwyższej ocenie wypełnia się tylko do połowy.
+- **Mapowanie:** pokazuje, które czynności z macierzy istnieją w bazie. Czerwone nie zostały znalezione.
+
+---
+
+## 9. Stanowiska i dashboard obsady
+
+**Lista stanowisk** to katalog z wymaganiami fizycznymi: siłą, dźwiganiem, chodzeniem i warunkami pracy. Zmienia go administrator.
+
+> **Obsada stanowisk zawsze pokazuje 0.** Ten katalog i **Dashboard obsady** nie są jeszcze połączone z przydziałem. Prawdziwą obsadę znajdziesz w wynikach przydziału.
+
+---
+
+## 10. Dla administratora
+
+**Nowe konto:** otwórz **Panel admina** (`/admin/`), dodaj użytkownika, a potem w sekcji **Profile** utwórz mu profil z rolą. Bez profilu użytkownik nie zobaczy danych.
+
+Rola Administrator w profilu i dostęp do panelu `/admin/` to dwa osobne ustawienia. Aby ktoś wszedł do panelu, zaznacz mu na koncie także **W zespole** i nadaj uprawnienia albo status superużytkownika.
+
+**Zablokowane konto** odblokuje się po 15 minutach. Szybciej zrobisz to, usuwając wpis w panelu admina, w sekcji Axes → Próby dostępu.
+
+**Kopia zapasowa:** program nie tworzy jej sam. Skopiuj bazę przed każdym importem pracowników.
+
+---
+
+## 11. Typowe problemy
+
+| Problem | Przyczyna i rozwiązanie |
+|---|---|
+| „Wybierz oba pliki” | Import pracowników wymaga pliku kompetencji i pliku struktury naraz |
+| „Nie znaleziono żadnych ocen” albo „nie znaleziono pracowników” | Wgrano zły plik lub zamieniono pliki miejscami, albo zmienił się układ arkusza |
+| „Sesja importu wygasła” | Podgląd został już użyty lub usunięty. Wgraj pliki ponownie |
+| „Twoje konto nie ma jeszcze roli” | Poproś administratora o nadanie roli |
+| Nieobecna osoba dostała pracę | Sprawdź datę planu na jego karcie i nieobecności na liście pracowników, a potem przelicz ponownie |
+| Ludzie są na złej zmianie | Sprawdź litery na stronie wyników, zapisz właściwe (punkt 4.3) i przelicz ponownie |
+| Stary wynik pokazuje inne litery zmian | Strona i Excel używają liter ustawionych teraz, a nie z dnia przydziału |
+| W starym wyniku osoby nie mają kompetencji w okienku | Po wyniku był nowy import pracowników. Przelicz przydział ponownie |
+| Osoba jest w zakładce **Bez zmiany** z opisem „brak lub nieznana litera zmiany” | Uzupełnij w Excelu zmianę (A, B, C lub D), a u osób z agencji grupę, np. `A-1`. Potem wgraj plik i przelicz ponownie |
+| Kogoś nie ma nigdzie w starym wyniku | Starsze wyniki nie pokazywały osób bez znanej zmiany. Przelicz przydział ponownie |
+| Plik się nie wgrywa | Zapisz go jako `.xlsx` i sprawdź rozmiar. Układ arkuszy opisuje `DOKUMENTACJA.md`, sekcja 13 |
+
+---
+
+*Stan na 2027-01-01, wersja 2.7*

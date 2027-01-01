@@ -60,6 +60,7 @@ def macierz_procesowa(request):
                 .order_by('-sredni_wynik')[:8]
             )
 
+        # Komplet danych jednej karty: grupa, rozpoznane i nierozpoznane czynności, ranking
         wynik_grup.append({
             'nr': g['nr'],
             'nazwa': g['nazwa'],
@@ -71,9 +72,11 @@ def macierz_procesowa(request):
             'top': top,
         })
 
+    # Liczby do kafelków na górze strony
     grupy_z_danymi = sum(1 for g in wynik_grup if g['top'])
     grupy_bez_danych = sum(1 for g in wynik_grup if not g['czynnosci_pdf'])
 
+    # Przekaż wszystko do szablonu
     return render(request, 'pracownicy/macierz_procesowa.html', {
         'grupy': wynik_grup,
         'tryb': tryb,

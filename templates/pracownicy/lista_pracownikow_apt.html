@@ -25,6 +25,7 @@
       </tr>
     </thead>
     <tbody>
+      {# Jeden wiersz na osobę. W kółku są inicjały #}
       {% for p in pracownicy_apt %}
       <tr>
         <td>
@@ -43,6 +44,7 @@
         </td>
         <td>{{ p.plec|default:"—" }}</td>
         <td>{{ p.grupa|default:"—" }}</td>
+        {# Liczba wczytanych ocen, a nie ich wysokość #}
         <td class="text-end">
           {% if p.liczba_ocen %}
           <span class="badge bg-secondary">{{ p.liczba_ocen }}</span>
@@ -64,6 +66,7 @@
     &nbsp;·&nbsp; łącznie {{ pracownicy_apt.paginator.count }} pracowników APT
   </div>
   <ul class="pagination pagination-sm mb-0">
+    {# Strzałka „poprzednia”. Na pierwszej stronie jest nieaktywna #}
     {% if pracownicy_apt.has_previous %}
     <li class="page-item">
       <a class="page-link" href="?page={{ pracownicy_apt.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
@@ -72,17 +75,20 @@
     <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
     {% endif %}
 
+    {# Pierwsza strona i „…”, gdy jesteśmy daleko od początku #}
     {% if pr_start > 1 %}
     <li class="page-item"><a class="page-link" href="?page=1">1</a></li>
     {% if pr_start > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
     {% endif %}
 
+    {# Numery stron wokół bieżącej #}
     {% for num in page_range %}
     <li class="page-item {% if num == pracownicy_apt.number %}active{% endif %}">
       <a class="page-link" href="?page={{ num }}">{{ num }}</a>
     </li>
     {% endfor %}
 
+    {# „…” i ostatnia strona, gdy jesteśmy daleko od końca #}
     {% with last_page=pracownicy_apt.paginator.num_pages %}
     {% if pr_end < last_page %}
     {% with last_minus_1=last_page|add:"-1" %}
@@ -92,6 +98,7 @@
     {% endif %}
     {% endwith %}
 
+    {# Strzałka „następna” #}
     {% if pracownicy_apt.has_next %}
     <li class="page-item">
       <a class="page-link" href="?page={{ pracownicy_apt.next_page_number }}"><i class="bi bi-chevron-right"></i></a>

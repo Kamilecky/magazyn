@@ -43,7 +43,7 @@ Django 5.2, SQLite, Bootstrap 5.3, no Celery, no AI (OpenAI removed in v2.0).
 | `apps/pracownicy` | Core: workers, plans, assignment, import, macierz procesowa |
 | `apps/konta` | Auth + roles (`admin`/`hr`/`kierownik`) |
 | `apps/stanowiska` | Warehouse positions (CRUD, wired at `/stanowiska/`, `dodaj`/`edytuj`/`usun` gated `@wymaga_roli('admin')`) |
-| `apps/notatki` | Shared notes panel (any logged-in user can delete any note — appears intentional, not an authz gap: the UI shows a delete button on every note to every user uniformly) |
+| `apps/notatki` | Shared notes panel (any user with a role can delete any note — appears intentional, not an authz gap: the UI shows a delete button on every note to every user uniformly) |
 | `apps/przydzialy` | Dashboard stub — obsada always shows 0, old `PlanZmiany`-based system disabled |
 
 **Removed 2026-08-03** (dead code cleanup): `apps/rekruci` (Rekrut/AnkietaFizyczna/OrzeczenieLekarski — recruitment models, zero rows in DB, URLs never wired), `apps/scoring` (ScoringEngine, existed only to score `Rekrut` candidates), `apps/raporty` (its only view, `obsada_excel`, imported the models above and — since nothing populated them — always produced an effectively empty report). `Przydzia`/`AuditLog` (in `apps/przydzialy`) were deleted too since both existed only to record that dead Rekrut→Stanowisko assignment flow. `django-encrypted-model-fields`/`cryptography`/`FIELD_ENCRYPTION_KEY` also removed — they existed solely for `Rekrut`'s encrypted fields. See `apps/przydzialy/migrations/` history (rebuilt from scratch after this removal) if you need to trace it.
@@ -61,7 +61,7 @@ GET  /plany/<pk>/wyniki/    → wyniki_przydzialu() → renders wyniki_przydzial
 
 ## Assignment algorithm — NetworkX min-cost flow (rewritten 2026-08-03)
 
-`_wykonaj_przydzial` (views.py) is now a thin orchestrator around the real engine in
+`_wykonaj_przydzial` (views/przydzial.py) is now a thin orchestrator around the real engine in
 **`apps/pracownicy/przydzial_flow.py`**. `capacity = ceil(max hourly demand)` for each
 (activity, shift), unchanged from before.
 
@@ -77,7 +77,7 @@ sorting passes:
 - **P2 — department match, soft but dominant.** `koszt_dopasowania()` fuzzy-matches
   `Pracownik.dzial` against `Aktywnosc.dzial` (`dzialy_fuzzy_match()`, difflib
   `SequenceMatcher`, accept ≥0.85, log-as-review-warning in [0.70, 0.85)) OR the existing
-  departament-code keyword check (`_dept_matches_akt`, kept in views.py). Mismatch adds
+  departament-code keyword check (`_dept_matches_akt`, in views/przydzial.py). Mismatch adds
   `PRZYDZIAL_PENALTY_DZIAL` (default 10 000) to the edge cost — large enough that no
   competency score (P3, capped at `PRZYDZIAL_KOSZT_MAX_KOMPETENCJI`, default 10) can ever
   outweigh it.
@@ -103,11 +103,10 @@ choice, confirmed with the user, over unifying etat+APT into one competing pool.
 (float), `kompetencja_uzyta` (float actually used for costing) — lets a future report
 distinguish "ideal match" (shift+dept+high competency) from "emergency fill" (shift OK,
 dept mismatched, used only because nothing better was available). Not yet surfaced in
-`wyniki_przydzialu.html` — the template only reads named attributes, so these are additive
-and safe, just unused by the UI today.
+`wyniki_przydzialu.html`, but exported to Excel (`eksport_excel.py`, sheet „Przydział").
 
 **Fillers:** unmatched workers still go to `__fillers__` key → rendered as "(bez przypisanej
-aktywności)" — this part is unchanged. `_pasuje_do_aktywnosci` still exists in views.py but is
+aktywności)" — this part is unchanged. `_pasuje_do_aktywnosci` still exists in views/przydzial.py but is
 now used *only* to classify filler reason (`capacity` vs `no_match`), not to decide
 assignments.
 
@@ -130,7 +129,7 @@ Built by fuzzy-matching each plan activity to process groups, collecting all `cz
 
 `KonfiguracjaZmian` (singleton pk=1) maps shift number → letter (A/B/C/D). `pasuje_zmiana(pracownik, litera)` (in `przydzial_flow.py`) decides membership: exact match on `zmiana`, else prefix match on `zmiana_grupa` (e.g. `"A-1"` matches letter `"A"`). Workers with neither field set ("bez zmiany") are exempt from this check and fill residual gaps in shifts 1–3 only, in a separate pass after the main per-shift solves — see the Assignment algorithm section above.
 
-## Fuzzy-matching system (module-level in views.py)
+## Fuzzy-matching system (`views/fuzzy_matching.py`)
 
 `_find_all_groups(akt_nazwa)` resolves a plan activity name to `GRUPY_PROCESOWE` groups. Fallback chain:
 1. Exact czynnosc match (`_akt_to_group_exact`)
@@ -145,7 +144,7 @@ All five symbols (`_nrm`, `_words`, `_akt_to_group_exact`, `_MANUAL_MAP`, `_GP_B
 
 ### `grupy_procesowe.py`
 
-57 process groups (`GRUPY_PROCESOWE: list[dict]`), each `{nr, nazwa, czynnosci: [str]}`. 158 czynnosci total. Currently 75/78 plan activities match; 3 unmatched are aggregate metrics (`SKU do przyjęcia`, `Struktura`, `Suma do Przyjęcia`).
+57 process groups (`GRUPY_PROCESOWE: list[dict]`), each `{nr, nazwa, czynnosci: [str]}`. 164 czynnosci total. Currently 75/78 plan activities match; 3 unmatched are aggregate metrics (`SKU do przyjęcia`, `Struktura`, `Suma do Przyjęcia`).
 
 ## `wyniki_przydzialu.html` — modal system
 
@@ -157,7 +156,7 @@ Three Bootstrap 5 modal triggers all share `#aktModal`:
 | `.dzial-modal-trigger` | `data-dzial-nazwa` | All process groups for that dept, aggregated across its activities |
 | `.prac-modal-trigger` | `data-prac-pk` (`"etat-<pk>"` / `"apt-<pk>"`) | Worker's top 4 competencies + process group rankings |
 
-JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via `|safe` in `{% block extra_js %}`).
+JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via `json_script` in `{% block extra_js %}`, never `|safe`).
 
 **APT workers** use the `.osoba-apt` class (defined in `wyniki_przydzialu.html`, separate light and dark colours). Never put colours inline.
 
@@ -193,7 +192,9 @@ JSON blobs from context: `MODAL_DATA`, `WORKER_DATA`, `DZIAL_DATA` (rendered via
 | `Struktura___Grafik___Absencje_NEW.xlsx` | `parsers/struktura.py` | Sheets `Struktura IB/OB/FF/PR/ZW`; row 6 = header; date cols → AbsencjaPracownika |
 | `PracownicyAPT*.xlsx` | `parsers/pracownicy_apt.py` | Sheet `PracownicyAPT01`; cols 2–18 (mapped via SCORE_COLS) → OcenaAPT |
 
-Two-file worker import: structure data **overwrites** kompetencje data for the same `(nazwisko, imie)` key.
+Two-file worker import: structure data **overwrites** kompetencje data for the same person (matched by `polacz_osoby()`).
+
+Docs: `DOKUMENTACJA.md` (technical), `INSTRUKCJA_OBSLUGI.md` (users). The help panel in `templates/base.html` is a short copy of the latter; update both.
 
 ## Template inheritance
 

@@ -2,11 +2,13 @@
 {# DLA MANAGERA: Plik po starszej wersji importu. Żaden widok w aplikacji go obecnie nie używa. #}
 {% block title %}Import planu popołudniowego{% endblock %}
 {% block content %}
+{# Tytuł i powrót do listy planów #}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4><i class="bi bi-sun-fill" style="color:#fd7e14"></i> Import planu popołudniowego (zmiana 2)</h4>
   <a href="{% url 'pracownicy:plany_lista' %}" class="btn btn-outline-secondary btn-sm">← Plany zmian</a>
 </div>
 
+{# Informacja o poprzednim imporcie #}
 {% if ostatni_import %}
 <div class="alert alert-info d-flex align-items-center gap-2 mb-3">
   <i class="bi bi-info-circle-fill"></i>
@@ -18,6 +20,7 @@
 </div>
 {% endif %}
 
+{# Formularz wyboru pliku #}
 <div class="card">
   <div class="card-header fw-bold">Wgraj plik planu popołudniowego</div>
   <div class="card-body">
@@ -38,6 +41,7 @@
   </div>
 </div>
 
+{# Okienko „Trwa przetwarzanie” #}
 <div class="modal fade" id="importProcessingModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -56,6 +60,7 @@
 
 {% block extra_js %}
 <script>
+// Po wysłaniu pliku pokazuje okienko, którego nie da się zamknąć w trakcie pracy
 const importModal = new bootstrap.Modal(
   document.getElementById('importProcessingModal'),
   { backdrop: 'static', keyboard: false }

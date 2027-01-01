@@ -94,27 +94,32 @@ def import_pracownicy_apt(request):
         messages.error(request, 'Nie wybrano pliku.')
         return render(request, 'pracownicy/import_pracownicy_apt.html', base_ctx)
 
+    # Kontrola pliku (rozszerzenie i rozmiar), zanim cokolwiek z niego czytamy
     try:
         waliduj_plik_importu(plik)
     except ValidationError as exc:
         messages.error(request, exc.message)
         return render(request, 'pracownicy/import_pracownicy_apt.html', base_ctx)
 
+    # Odczyt Excela. Błąd układu pliku kończy się komunikatem, a nie awarią strony
     try:
         pracownicy_apt, ostrzezenia = parsuj_pracownikow_apt(plik)
     except Exception as exc:
         messages.error(request, f'Błąd parsowania pliku: {exc}')
         return render(request, 'pracownicy/import_pracownicy_apt.html', base_ctx)
 
+    # Dołóż ostrzeżenia o osobach z tym samym imieniem i nazwiskiem
     ostrzezenia = ostrzezenia + ostrzezenia_o_imiennikach(pracownicy_apt)
     stats = {'total_pracownikow': len(pracownicy_apt)}
     data = {'pracownicy_apt': pracownicy_apt, 'ostrzezenia': ostrzezenia, 'stats': stats}
 
+    # Zapisz odczytane dane na boku. Do bazy trafią dopiero po kliknięciu „Zatwierdź”
     tmp_id = str(uuid.uuid4())
     (_tmp_dir() / f'{tmp_id}.json').write_text(
         json.dumps(data, ensure_ascii=False, default=str), encoding='utf-8'
     )
 
+    # Na ekranie pokazujemy 20 pierwszych osób, ale zatwierdzenie zapisze wszystkie
     return render(request, 'pracownicy/import_pracownicy_apt.html', {
         **base_ctx,
         'podglad': pracownicy_apt[:20],

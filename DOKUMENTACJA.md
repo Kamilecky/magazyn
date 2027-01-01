@@ -9,11 +9,11 @@
 5. [Moduły i funkcje](#5-moduły-i-funkcje)
 6. [Algorytm przydziału pracowników](#6-algorytm-przydziału-pracowników)
 7. [Macierz procesowa i fuzzy-matching](#7-macierz-procesowa-i-fuzzy-matching)
-8. [System modali — wyniki_przydzialu.html](#8-system-modali--wyniki_przydzialhtml)
+8. [System modali — wyniki_przydzialu.html](#8-system-modali--wyniki_przydzialuhtml)
 9. [Routing URL](#9-routing-url)
 10. [Konfiguracja i zmienne środowiskowe](#10-konfiguracja-i-zmienne-środowiskowe)
 11. [Bezpieczeństwo](#11-bezpieczeństwo)
-12. [Uruchomienie projektu](#12-uruchomienie-projektu)
+12. [Uruchomienie projektu](#12-uruchomienie-projektu-dev)
 13. [Format plików do importu](#13-format-plików-do-importu)
 14. [Znane ograniczenia](#14-znane-ograniczenia)
 
@@ -26,32 +26,29 @@ System Magazynowy to aplikacja webowa zbudowana w Django 5.2, przeznaczona do za
 **Główny przepływ pracy:**
 
 1. **Import planu dziennego** — wgraj plik `Plan_dzienny_NEW.xlsx`; parser odczytuje zapotrzebowanie godzinowe na 3 zmiany i zapisuje rekordy `ZapotrzebowanieGodzinowe`
-2. **Import pracowników** — wgraj plik `KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx` i/lub `Struktura___Grafik___Absencje_NEW.xlsx`; dane scalane w profil pracownika wraz z `zmiana_grupa`
+2. **Import pracowników** — wgraj **oba** pliki: `KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx` i `Struktura___Grafik___Absencje_NEW.xlsx`; dane są scalane w jeden profil pracownika
 3. **Import pracowników APT** — skonfiguruj mapowanie kolumn 1–14 na działy, wgraj plik z ocenami
-4. **Przydział pracowników** — kliknij „Przydziel" na planie; algorytm przydziela pracowników do aktywności według zmian, kompetencji i priorytetu (etatowi przed APT)
-5. **Wyniki przydziału** — tabela z zakładkami zmian (I/II/III/D), tabelami godzinowymi (Plan/Fakt), listą pracowników z kolorowym badge'em grupy zmiany, wskaźnikiem nieobecności oraz sekcją nieprzypisanych z wyjaśnieniem przyczyn
+4. **Przydział pracowników** — kliknij „Przypisz pracowników" na planie; algorytm przydziela pracowników do aktywności według zmian, kompetencji i priorytetu (etatowi przed APT)
+5. **Wyniki przydziału** — tabela z zakładkami zmian (I/II/III/D), tabelami godzinowymi (Plan/Fakt), listą pracowników z kolorowym badge'em grupy zmiany oraz sekcją nieprzypisanych z wyjaśnieniem przyczyn. Wynik można pobrać jako plik Excel
 
-Dostęp do wszystkich widoków wymaga zalogowania. Parser nie korzysta z AI — wszystkie kolumny rozpoznawane są deterministycznie, czyli że parser rozpoznaje kolumny na podstawie stałych, z góry zaprogramowanych reguł — a nie "zgadywania". W praktyce oznacza to, że dla tych samych danych wejściowych parser zawsze da dokładnie ten sam wynik. Typowe mechanizmy takiego rozpoznawania kolumn:
+Kroki 1–3 i macierz procesową łączy **workflow** (`?workflow=1`) w kolejności: pracownicy etatowi → pracownicy APT → macierz → plan dzienny.
 
-dopasowanie nazw nagłówków do listy znanych wzorców (np. "Imię i nazwisko", "Nr pracownika", "Zmiana" — z uwzględnieniem wariantów pisowni)
-dopasowanie po pozycji/kolejności kolumn
-dopasowanie po typie danych (np. kolumna z samymi datami, kolumna z liczbami w określonym zakresie)
-reguły regex / warunki if-else
+Dostęp do danych wymaga zalogowania i roli (sekcja 11.1). Aplikacja nie korzysta z AI. Parsery czytają Excela według stałych reguł (nazwy arkuszy, pozycje kolumn, nagłówki), więc te same dane zawsze dają ten sam wynik. Formaty plików opisuje sekcja 13.
 
 ---
 
 ## 2. Stos technologiczny
 
-Backend: Django 5.2, Python 3.13
+Backend: Django 5.2.20, Python 3.13
 
 
-Baza danych: SQLite (dev) → PostgreSQL (prod)
+Baza danych: SQLite. Inną bazę wskazuje `DATABASE_URL`, ale PostgreSQL wymaga doinstalowania sterownika `psycopg`, którego nie ma w `requirements.txt`
 
 
 Frontend: Bootstrap 5.3 + Bootstrap Icons 1.11
           Vanilla JS (bez frameworka)
 
-Obsługa plików: Excel (odczyt): openpyxl 3.1.5
+Obsługa plików: Excel (odczyt i zapis): openpyxl 3.1.5
 
 Bezpieczeństwo i konfiguracja
 
@@ -60,7 +57,7 @@ Rate limiting logowania: django-axes 8.3.1
 
 Infrastruktura
 
-Serwowanie plików statycznych: WhiteNoise 6.8.2
+Serwowanie plików statycznych: WhiteNoise 6.12.0
 
 Logika biznesowa
 
@@ -87,54 +84,57 @@ Optymalizacja przydziału: networkx 3.4.2 (min-cost flow — szczegóły w sekcj
 ```
 magazyn/
 ├── apps/
-│   ├── konta/              # Uwierzytelnianie i role użytkowników
-│   │   ├── decorators.py   # Decoratory dostępu: wymaga_roli, tylko_hr, tylko_kierownik
-│   │   ├── models.py       # Model Profil (rola użytkownika)
-│   │   └── tests.py        # Testy kontroli dostępu
-│   ├── pracownicy/         # Główny moduł: pracownicy, import, plany, przydział
-│   │   ├── parsers/        # Deterministyczne parsery Excel
-│   │   │   ├── plan_dzienny.py       # Parser Plan_dzienny_NEW.xlsx
-│   │   │   ├── laczenie.py           # Łączenie wpisów tej samej osoby, rozróżnianie imienników
-│   │   │   ├── kompetencje.py        # Parser KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx
-│   │   │   ├── struktura.py          # Parser Struktura___Grafik___Absencje_NEW.xlsx
-│   │   │   └── pracownicy_apt.py     # Parser PracownicyAPT*.xlsx
-│   │   ├── management/commands/
-│   │   │   └── cleanup_tmp_imports.py  # Kasuje tmp/*.json starsze niż N godzin
-│   │   ├── templatetags/
-│   │   │   └── pracownicy_extras.py  # Filtr get_item dla słowników w szablonach
-│   │   ├── migrations/
+│   ├── konta/                  # Logowanie i role
+│   │   ├── decorators.py       # Kontrola dostępu: wymaga_roli, hr_lub_kierownik
+│   │   ├── models.py           # Profil (rola użytkownika)
+│   │   └── tests.py            # Testy uprawnień
+│   ├── pracownicy/             # Główny moduł: import, plany, przydział
+│   │   ├── views/
+│   │   │   ├── crud.py             # Listy, szczegóły i usuwanie
+│   │   │   ├── import_etat.py      # Import pracowników (dwa pliki)
+│   │   │   ├── import_apt.py       # Import pracowników APT i mapowanie kolumn
+│   │   │   ├── import_plan.py      # Import planu i litery zmian
+│   │   │   ├── przydzial.py        # Przydział, strona wyników, pobranie Excela
+│   │   │   ├── macierz.py          # Macierz procesowa
+│   │   │   ├── fuzzy_matching.py   # Dopasowanie nazw aktywności do grup procesowych
+│   │   │   └── utils.py            # Podglądy importu (tmp/), numery stron
+│   │   ├── parsers/                # Odczyt Excela według stałych reguł
+│   │   │   ├── kompetencje.py      # KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx
+│   │   │   ├── struktura.py        # Struktura___Grafik___Absencje_NEW.xlsx
+│   │   │   ├── laczenie.py         # Łączenie wpisów tej samej osoby, imiennicy
+│   │   │   ├── plan_dzienny.py     # Plan_dzienny_NEW.xlsx
+│   │   │   └── pracownicy_apt.py   # PracownicyAPT*.xlsx
+│   │   ├── przydzial_flow.py       # Silnik przydziału (NetworkX)
+│   │   ├── eksport_excel.py        # Wynik przydziału jako plik Excel
+│   │   ├── grupy_procesowe.py      # 57 grup procesowych (dane)
+│   │   ├── validators.py           # Kontrola rozszerzenia i rozmiaru pliku
 │   │   ├── models.py
-│   │   ├── validators.py             # waliduj_plik_importu() — rozszerzenie + rozmiar
-│   │   ├── views.py                  # Lista, plany, przydział, import
-│   │   ├── urls.py                   # /pracownicy/ — namespace: pracownicy
-│   │   └── urls_import.py            # /import/ — namespace: import_danych
-│   ├── stanowiska/         # Stanowiska magazynowe (CRUD, dodaj/edytuj/usun tylko admin)
-│   └── przydzialy/         # Dashboard obsady (stub — obsada zawsze 0)
-├── config/
-│   ├── settings.py
-│   ├── urls.py
-│   └── wsgi.py
+│   │   ├── management/commands/
+│   │   │   ├── cleanup_tmp_imports.py   # Kasuje stare podglądy z tmp/
+│   │   │   └── load_demo_pracownicy.py  # Nieaktualne, kończy się błędem
+│   │   ├── templatetags/pracownicy_extras.py  # Filtry szablonów
+│   │   ├── tests.py, tests_bezpieczenstwo.py, tests_import.py
+│   │   ├── urls.py                 # /pracownicy/ — namespace: pracownicy
+│   │   └── urls_import.py          # /import/ — namespace: import_danych
+│   ├── stanowiska/             # Katalog stanowisk (zmiany tylko admin)
+│   ├── przydzialy/             # Dashboard obsady (stub, obsada zawsze 0)
+│   └── notatki/                # Wspólne notatki w panelu bocznym
+├── config/                     # settings.py, urls.py, views.py (strony 404 i 500), wsgi.py, asgi.py
 ├── templates/
-│   ├── base.html
-│   ├── pracownicy/
-│   │   ├── lista.html
-│   │   ├── plany_lista.html
-│   │   ├── wyniki_przydzialu.html    # Wyniki przydziału pracowników do planu
-│   │   ├── import_plan_zmianowy.html
-│   │   ├── import_pracownicy.html
-│   │   └── import_pracownicy_apt.html
-│   ├── stanowiska/
-│   ├── przydzialy/
-│   └── konta/
-│       ├── brak_dostepu.html         # Strona 403
-│       └── zablokowany.html          # Strona blokady axes (429)
-├── tmp/                    # Pliki tymczasowe podglądu importu (UUID.json) — nieserwowalny
-├── .env
-├── .env.example            # Szablon zmiennych środowiskowych (bez wartości)
+│   ├── base.html               # Menu, panel instrukcji, notatki, zabezpieczenia
+│   ├── _motyw_head.html, _motyw_przycisk.html   # Tryb jasny i ciemny
+│   ├── 404.html, 500.html
+│   ├── registration/login.html
+│   ├── pracownicy/             # Listy, importy, macierz, wyniki, pasek workflow
+│   ├── stanowiska/, przydzialy/, notatki/
+│   └── konta/                  # brak_dostepu.html (403), zablokowany.html (429)
+├── tmp/                        # Podglądy importu (UUID.json), poza repozytorium
+├── .env.example                # Szablon zmiennych środowiskowych
 ├── requirements.txt
-├── manage.py
-└── db.sqlite3
+└── manage.py
 ```
+
+Plik `.env` i baza `db.sqlite3` powstają lokalnie i nie są w repozytorium. Nieużywane pozostałości (stare szablony importu, `forms.py`) wymienia `TECH_DEBT_AUDIT.md`, TD-024.
 
 ---
 
@@ -212,12 +212,13 @@ Wynik przydziału pracowników do planu. Jeden rekord na plan (OneToOne).
 | `stanowisko` | CharField(100, blank) | Stanowisko |
 | `strefa` | CharField(50, blank) | Strefa magazynowa |
 | `dzial` | CharField(100, blank) | Dział (z pliku struktury) |
-| `zmiana` | CharField(5, blank) | Zmiana (np. `I`, `II`, `III`) |
+| `zmiana` | CharField(5, blank) | Litera brygady (`A`, `B`, `C`, `D`) |
 | `zmiana_grupa` | CharField(10, blank) | Grupa zmiany (np. `A-1`, `B-2`, `C-3`, `D-2`) |
 | `przelozony` | CharField(100, blank) | Przełożony |
 | `komentarz` | TextField(blank) | Komentarz |
 | `data_zatrudnienia` | DateField(null) | Data zatrudnienia |
 | `arkusz` | CharField(50, blank) | Nazwa arkusza źródłowego z pliku Struktury (np. `Struktura FF`) |
+| `created_at`, `updated_at` | DateTimeField | Czas utworzenia i zmiany rekordu |
 
 **Import:** każdy import zastępuje wszystkich pracowników (`Pracownik.objects.all().delete()` + `bulk_create`).
 
@@ -306,6 +307,7 @@ Metoda `pobierz()` — `get_or_create(pk=1)`. Metoda `jako_slownik()` → `{1: '
 | Pole | Typ | Opis |
 |---|---|---|
 | `nazwa` | CharField(200) | Nazwa stanowiska |
+| `opis` | TextField(blank) | Opis |
 | `wymagana_sila_kg` | IntegerField | Wymagana siła fizyczna w kg |
 | `zakres_dzwigania` | CharField | `0-5`, `6-10`, `11-15`, `16-20`, `>20` |
 | `poziom_chodzenia` | IntegerField(1–5) | Intensywność chodzenia |
@@ -324,8 +326,20 @@ Metoda `pobierz()` — `get_or_create(pk=1)`. Metoda `jako_slownik()` → `{1: '
 
 | Pole | Typ | Opis |
 |---|---|---|
-| `user` | OneToOne(User) | Django User |
+| `uzytkownik` | OneToOne(User, CASCADE) | Konto Django |
 | `rola` | CharField | `admin`, `hr`, `kierownik` |
+
+Profil nie powstaje automatycznie z kontem. Tworzy go administrator w `/admin/`.
+
+---
+
+### 4.14 `notatki.Notatka`
+
+| Pole | Typ | Opis |
+|---|---|---|
+| `tresc` | TextField | Treść notatki |
+| `autor` | FK(User, SET_NULL, null) | Autor |
+| `created_at` | DateTimeField | Czas dodania |
 
 ---
 
@@ -356,7 +370,7 @@ Tabela pracowników z filtrami i paginacją (50 na stronę).
 **Filtry:**
 
 - **Pole tekstowe** — filtruje po imieniu lub nazwisku (debounced, 360 ms)
-- **Zakładki arkuszy** — zawęża do pracowników z danego arkusza Struktury (IN/IB/OB/FF/ZW/PR)
+- **Zakładki arkuszy** — zawęża do pracowników z danego arkusza Struktury (IN/IB/OB/FF/ZW/PR). Zakładka „Inne" (`?arkusz=inne`) pokazuje osoby z pustym polem `arkusz`
 - **Tylko z absencjami** — toggle; pokazuje tylko pracowników z co najmniej jedną absencją
 - **Typ: Etat / APT** — dwa checkboxy obok toggle'a absencji:
   - zaznaczony tylko `Etat` → tylko etatowi (wyklucza `departament` = `APT*`)
@@ -368,13 +382,19 @@ Tabela pracowników z filtrami i paginacją (50 na stronę).
 
 #### Lista APT (`/pracownicy/apt/`)
 
-Tabela pracowników APT z filtrem po agencji i wyszukiwaniem. Kolumny: nazwisko, imię, agencja, płeć, grupa.
+Tabela pracowników APT, 50 na stronę, bez filtrów. Kolumny: nazwisko i imię, agencja, płeć, grupa, liczba ocen. Nie ma pozycji w menu, prowadzi do niej przycisk na ekranie importu APT.
 
 ---
 
 #### Plany dzienne (`/pracownicy/plany/`)
 
-Kafelki planów. Każdy kafelek zawiera: nazwę pliku, datę importu, liczbę aktywności, liczbę rekordów godzinowych, status przydziału (jeśli istnieje `PrzydzialDzienny`), przyciski „Przydziel" i „Wyniki" (gdy przydział istnieje).
+Kafelki planów: nazwa pliku, data planu, data importu, autor importu, liczba aktywności i rekordów godzinowych. Przyciski:
+
+- bez przydziału: „Przypisz pracowników",
+- z przydziałem: „Wyniki przydziału", ikona pobrania Excela, ikona „Przelicz ponownie",
+- „Usuń plan" (działa tylko dla roli `admin`).
+
+Zapytanie pomija pole `PrzydzialDzienny.dane` (`.defer('przydzial__dane')`). Bez tego SQLite grupuje po dużym JSON-ie i strona bardzo zwalnia.
 
 ---
 
@@ -388,12 +408,13 @@ Widok wywołuje `_wykonaj_przydzial(plan)` i zapisuje wynik w `PrzydzialDzienny`
 
 Strona wynikowa przydziału. Składa się z:
 
-- **Podsumowanie** — cztery kafelki (Zmiana I/II/III/D) z liczbą przypisanych i nieprzypisanych
-- **Zakładki** — osobna zakładka na każdą zmianę (Zm. I, Zm. II, Zm. III, Zm. D) z liczbą pracowników w badge
+- **Ostrzeżenia** — rozwijana lista podobnych nazw działów do sprawdzenia (tylko gdy są)
+- **Podsumowanie** — kafelek na każdą zmianę z liczbą przypisanych i nieprzypisanych
+- **Zakładki** — osobna zakładka na każdą zmianę (Zm. 1, Zm. 2, Zm. 3, Zm. D, Bez zmiany) z liczbą przypisanych w badge. Zm. D i „Bez zmiany" pojawiają się tylko wtedy, gdy są w wyniku
 - **Na każdą aktywność:**
   - Nagłówek: nazwa, ikona ostrzeżenia przy niedoborze, badge `przydzielono / wymagana`
   - Tabela godzinowa „Plan / Fakt": kolumny = godziny zmiany; „Plan" = wymagana liczba (komórki czerwone przy niedoborze), „Fakt" = faktyczna obsada
-  - Lista pracowników: badge z grupą zmiany (A=zielony, B=niebieski, C=czerwony, D=fioletowy), badge APT (żółty), tooltip z pełnym imieniem, grupą i literą `N` dla nieobecnych
+  - Lista pracowników: badge z grupą zmiany (A=zielony, B=niebieski, C=czerwony, D=fioletowy), badge APT (żółty), tooltip z pełnym imieniem i grupą
 - **„(bez przypisanej aktywności)"** — sekcja fillers z wyjaśnieniami i podziałem Etatowi/APT (szczegóły poniżej)
 
 **Sekcja „bez przypisanej aktywności" (fillers):**
@@ -408,9 +429,15 @@ Strona wynikowa przydziału. Składa się z:
 
 ---
 
+#### Eksport do Excela (`/pracownicy/plany/<pk>/wyniki/excel/`)
+
+`eksport_excel.py` buduje plik z zapisanego JSON-a, bez ponownego liczenia. Arkusze: `Podsumowanie`, `Przydział`, `Obsadzenie`, `Nieprzydzieleni` oraz `Ostrzeżenia` (tylko gdy są). Teksty z obcych plików nie są zapisywane jako formuły.
+
+---
+
 #### Import planu zmianowego (`/import/plan-zmianowy/`)
 
-Dwuetapowy (upload → podgląd → zatwierdź). Zapisuje `PlanDzienny` + rekordy `ZapotrzebowanieGodzinowe` przez `bulk_create`. Pliki tymczasowe w `tmp/<UUID>.json`.
+Trzy akcje (`action`): `save_config` zapisuje litery zmian I–III w `KonfiguracjaZmian`, `upload` pokazuje podgląd, `confirm` zapisuje plan. Datę planu wybiera użytkownik. Pole jest wymagane w formularzu, ale serwer przyjmie też plan bez daty. Zapisuje `PlanDzienny` + rekordy `ZapotrzebowanieGodzinowe` przez `bulk_create`. Pliki tymczasowe w `tmp/<UUID>.json`.
 
 ---
 
@@ -420,9 +447,11 @@ Dwuetapowy import dwóch plików, oba są wymagane. Import jest blokowany, gdy w
 
 **Scalanie danych:** `parsers/laczenie.py` (`polacz_osoby`) — struktura nadpisuje kompetencje tej samej osoby. Imiennicy są osobnymi rekordami, parowanymi po numerze ewidencyjnym, dacie zatrudnienia, a potem zmianie, dziale i stanowisku. `dzial`, `zmiana` i `zmiana_grupa` pochodzą tylko ze struktury.
 
+**Podgląd** porównuje nowe liczby z bazą i ostrzega o: spadku liczby pracowników lub ocen o ponad 20%, braku absencji, osobach etatowych obecnych tylko w jednym pliku, nieznanym kodzie departamentu i imiennikach. Ostrzeżenia nie blokują zatwierdzenia.
+
 Po zatwierdzeniu: `Pracownik.objects.all().delete()` + `bulk_create` pracowników, kompetencji, absencji.
 
-> **Uwaga:** Plik Struktury zawiera zarówno pracowników etatowych (arkusze `Struktura IN/OB/FF/ZW/PR`) jak i agencyjnych (ci z `departament = APT*`). Algorytm przydziału wykluwa agencyjnych z puli etatowej i obsługuje ich osobno przez model `PracownikAPT`.
+> **Uwaga:** Pracownicy agencyjni (`departament = APT*`) występują w pliku KOMPETENCJE, a zwykle nie ma ich w pliku Struktury. Podgląd nie zgłasza tego jako braku. Algorytm przydziału wyklucza agencyjnych z puli etatowej i obsługuje ich osobno przez model `PracownikAPT`.
 
 ---
 
@@ -435,24 +464,30 @@ Sekcja mapowania kolumn (`action='save_mapping'`) + dwuetapowy import. Po zatwie
 ### 5.2 Parsery Excel
 
 #### `plan_dzienny.py`
-- `WierszPlanu` dataclass: `aktywnosc`, `dzial`, `wolumen`, `zmianaI[8]`, `zmianaII[8]`, `zmianaIII[8]`
+- Arkusz `PLAN NEW`, a gdy go nie ma, aktywny arkusz (bez ostrzeżenia)
+- `WierszPlanu` dataclass: `dzial`, `aktywnosc`, `wolumen_I`, `wolumen_II`, `wolumen_III`, `godziny` (`{zmiana: {godzina: liczba_osob}}`)
 - Kolumna B == `'Bufor'` → wiersz nagłówka działu
-- `_to_float()`: `None` → 0, `#DIV/0!` → 0 + ostrzeżenie
+- `_to_float()`: pusta komórka, tekst i błąd formuły (`#REF!`, `#DIV/0!`) → 0. Błąd formuły daje ostrzeżenie w podglądzie: osobne dla wolumenu, a dla godzin jedno na zmianę z listą godzin
 
 #### `kompetencje.py`
 - Kolumny 0–13: dane pracownika (w tym indeks 0 = `departament`, indeks 11 = `zmiana_grupa`)
 - `_forward_fill()` dla scalonych komórek nagłówkowych
 - Kolumny 14+: aktywności; tylko `wynik > 0` zapisywany
-- Pomija kolumny z `'prasa'` w nazwie działu
+- Pomija kolumny działu o nazwie dokładnie `prasa`
+
+#### `laczenie.py`
+- `polacz_osoby()` — łączy dwie listy osób. Każdy wpis łączy się najwyżej z jednym, a wpisy bez pary zostają osobnymi osobami
+- Różne numery ewidencyjne zawsze oznaczają różne osoby, a w obrębie jednego pliku także różne daty zatrudnienia
+- `ostrzezenia_o_imiennikach()` — ostrzeżenia do podglądu importu
 
 #### `struktura.py`
-- Arkusze: `Struktura IB/OB/FF/PR/ZW`
+- Arkusze: `Struktura IN/IB/OB/FF/PR/ZW`
 - Wiersz 6 (1-indexed) = nagłówki, wiersz 7+ = dane
 - Daty w nagłówkach → rekordy absencji; typy z arkusza `Listy Rozwijane` col B
 - Zapisuje `_sheet` = nazwę arkusza → pole `Pracownik.arkusz` (np. `Struktura FF`)
 
 #### `pracownicy_apt.py`
-- Arkusz `PracownicyAPT01`
+- Arkusz `PracownicyAPT01`, a gdy go nie ma, aktywny arkusz
 - `SCORE_COLS = {2:1, 3:2, 4:3, 5:4, 6:5, 8:6, 9:7, 10:8, 13:9, 14:10, 15:11, 16:12, 17:13, 18:14}`
 
 ---
@@ -466,7 +501,7 @@ wymagają roli `admin` (`@wymaga_roli('admin')`); `lista`/`podglad` dostępne dl
 
 **`przydzialy`** — dashboard stub (obsada zawsze 0, ten sam powód co wyżej).
 
-**`konta`** — logowanie; `admin` → `/admin/`, inne role → `/pracownicy/`.
+**`konta`** — logowanie; po zalogowaniu każda rola trafia na `/pracownicy/`.
 
 **Usunięte 2026-08-03** (dług technologiczny — martwy kod zależny od modelu `Rekrut`, zerowa
 liczba rekordów w bazie, funkcje nigdzie nieosiągalne przez UI poza jednym eksportem Excel,
@@ -484,12 +519,17 @@ z modelem.
 
 | Sekcja | Linki |
 |---|---|
-| **Pracownicy** | Zaimportowani pracownicy, Lista APT |
-| **Plany dzienne** | Plany dzienne |
-| **Import danych** | Import planu zmianowego, Import pracowników, Import pracowników APT |
+| **Pracownicy** | Lista pracowników |
+| **Plany dzienne** | Lista planów dziennych |
+| **Workflow** | Workflow dodawania danych |
 | **Stanowiska** | Lista stanowisk |
 | **Przydziały** | Dashboard obsady |
-| **Administracja** | Panel admina (tylko rola `admin`) |
+| **Administracja** | Panel admina (widoczny dla roli `admin`; wejście wymaga też `is_staff`) |
+| **Pomoc** | Instrukcja obsługi, Notatki, Zabezpieczenia (panele boczne) |
+
+Importy planu i pracowników otwiera się z list albo z workflow. Import APT i macierz procesowa są dostępne przez workflow.
+
+Panel „Instrukcja obsługi" w `base.html` to skrót pliku `INSTRUKCJA_OBSLUGI.md`. Przy zmianach trzeba poprawić oba miejsca.
 
 Przycisk „Zwiń" zwija sidebar do ikon (56 px); stan w `localStorage`.
 
@@ -497,7 +537,7 @@ Przycisk „Zwiń" zwija sidebar do ikon (56 px); stan w `localStorage`.
 
 ## 6. Algorytm przydziału pracowników
 
-Funkcja `_wykonaj_przydzial(plan: PlanDzienny) -> dict` w `apps/pracownicy/views.py` — od
+Funkcja `_wykonaj_przydzial(plan: PlanDzienny) -> dict` w `apps/pracownicy/views/przydzial.py` — od
 2026-08-03 jest to **orchestrator**, nie sam algorytm. Właściwy silnik (przepływ o
 minimalnym koszcie, NetworkX) znajduje się w `apps/pracownicy/przydzial_flow.py`. Poprzednia
 wersja (zachłanny algorytm fazowy: tier1/tier2/force-assign) została w całości zastąpiona —
@@ -573,7 +613,7 @@ kandydatów przeszło już P1 (wszyscy mają zmianę A):
 | Pracownik | `dzial` | dopasowanie do `Outbound` | ocena kompetencji | koszt krawędzi |
 |---|---|---|---|---|
 | Jan | `Outbound` | substring, `dzial_ok=True` | 45/50 → 9/10 | `10 − 9 = 1` |
-| Anna | `Wysyłka` | fuzzy 0.91 ≥ 0.85, `dzial_ok=True` | 20/50 → 4/10 | `10 − 4 = 6` |
+| Anna | `Outbond` (literówka) | fuzzy 0.93 ≥ 0.85, `dzial_ok=True` | 20/50 → 4/10 | `10 − 4 = 6` |
 | Piotr | `Inbound` | brak dopasowania, `dzial_ok=False` | 50/50 → 10/10 | `10000 + (10 − 10) = 10000` |
 
 Mimo że Piotr ma **najwyższą** kompetencję, jego koszt jest o cztery rzędy wielkości wyższy
@@ -630,6 +670,7 @@ dopasowanie pola `zmiana`, albo `zmiana_grupa` zaczynająca się od tej litery).
 `zmiana` I bez `zmiana_grupa` ("bez zmiany") są **świadomie zwolnieni** z tego wymogu (patrz
 6.4) — wypełniają resztkową pojemność zmian I–III w osobnym przebiegu po głównych zmianach,
 zamiast rezerwować sobie "pierwszą zmianę, w której jeszcze nie figurują" jak w starej wersji.
+Na końcu wolne miejsca na zmianach I–III dostają pozostali APT, także z grup innych zmian.
 
 **Obsługa absencji:** pracownicy z `pk ∈ nieobecni_pks` są **wykluczeni** — nie wchodzą jako
 węzły do grafu przepływu tej zmiany. Trafiają bezpośrednio do sekcji fillers z flagą
@@ -679,8 +720,8 @@ konkurującymi na równych zasadach.
 **Pola audytowe** (nowe, na każdym realnym przydziale): `dzial_ok` (bool), `fuzzy_score`
 (float), `kompetencja_uzyta` (float użyta do kosztu) — pozwalają odróżnić "dopasowanie
 idealne" od "dopasowania awaryjnego" (zmiana OK, dział niezgodny, użyty tylko bo brakowało
-innych kandydatów). Nie są jeszcze wyświetlane w `wyniki_przydzialu.html` — szablon czyta
-tylko nazwane atrybuty, więc nowe pola są bezpieczne, tylko na razie nieużywane przez UI.
+innych kandydatów). Strona wyników ich nie pokazuje, ale są w pliku Excel: arkusz „Przydział",
+kolumny „Dział zgodny" i „Podobieństwo działu".
 
 ### 6.5 Kryteria klasyfikacji fillerów (`_pasuje_do_aktywnosci`)
 
@@ -692,8 +733,9 @@ jeśli spełniony **co najmniej jeden** warunek:
 |---|---|
 | Stanowisko | `p.stanowisko.lower() == aktywnosc.nazwa.lower()` |
 | Dział | `p.dzial` zawiera lub jest zawarty w `aktywnosc.dzial` (case-insensitive) |
-| Departament | Słowa kluczowe `_DEPT_KEYWORDS[departament]` są w `aktywnosc.dzial` |
+| Departament | Słowa kluczowe dla kodu departamentu są w `aktywnosc.dzial`. Kod jest najpierw ujednolicany przez `_kod_departamentu()`, więc `OB.` i `ob` to `OB` |
 | Kompetencja | `aktywnosc.pk ∈ komp_map[pracownik.pk]` (wynik > 0 w KOMPETENCJE) |
+| Macierz procesowa | `worker_group_score[(pracownik, aktywnosc)] > 0`, czyli ocena w podobnej czynności |
 
 Ten sam departament-keyword check (`_dept_matches_akt`) jest też jedną z dwóch ścieżek P2
 opisanych w 6.4 — nie jest to duplikat przypadkowy, tylko świadome dzielenie logiki między
@@ -713,7 +755,12 @@ _DEPT_KEYWORDS = {
 
 ### 6.6 Zmiana D (PRASA/KDR)
 
-Przetwarzana osobno, po pętli zmian I–III. Obejmuje aktywności z działów PRASA i KDR, dopasowane przez grupy procesowe nr 24 (PRASA) i 56 (KDR) oraz filtr słów kluczowych `{'kdr', 'zwrot', 'prasa'}` w nazwie działu.
+Przetwarzana osobno, po pętli zmian I–III. Aktywność należy do zmiany D, gdy spełnia jeden z warunków:
+
+- ma grupę procesową nr 24 lub 56 **i** dział zawierający `kdr`, `zwrot` albo `prasa`,
+- jej dział pasuje do słów kluczowych kodu `PR`.
+
+Potrzeba w danej godzinie to maksimum ze zmian I–III. Aktywności zmiany D **nie są** odejmowane od zmian I–III, więc ta sama praca może dostać obsadę w obu miejscach.
 
 Pracownicy z `zmiana_grupa` zaczynającą się od litery D (konfigurowalnej w `KonfiguracjaZmian.zmiana_4`). Silnik wewnętrzny identyczny jak dla zmian I–III — ten sam `rozwiaz_zmiane()` i hierarchia P1/P2/P3 opisana w 6.4, tylko zbiór aktywności i pracowników ograniczony do PRASA/KDR.
 
@@ -728,16 +775,19 @@ Pracownicy, którym nie przydzielono żadnej aktywności, lądują w `__fillers_
 | `nieobecny` | Pracownik nieobecny w dniu planu (absencja) |
 | `capacity` | Pasuje do co najmniej jednej aktywności, ale wszystkie są pełne |
 | `no_match` | Nie pasuje do żadnej aktywności tej zmiany |
-| `no_activities` | Zmiana nie ma żadnych aktywności w planie |
+| `no_activities` | Zmiana nie ma żadnych aktywności w planie (nieliczone w słowniku `powody`) |
+| `no_shift` | Pusta lub nieznana litera zmiany (tylko w sekcji `"0"`) |
 
 Pole `sektor` fillerów etatowych: skrót sektora wyciągany z `Pracownik.arkusz` przez funkcję `_sektor()` (np. `"Struktura FF"` → `"FF"`). Jeśli `arkusz` jest pusty (pracownik zaimportowany tylko z KOMPETENCJE), `sektor = ''`.
+
+Każda osoba z puli jest w wyniku. Kto nie pasuje do żadnej zmiany i nie dostał miejsca w dogrywce (APT z pustą lub nieznaną grupą, etatowi z nieznaną literą), trafia do sekcji `"0"` z powodem `no_shift`. Wyniki zapisane przed 2027-01-01 nie zawierają tych osób, trzeba je przeliczyć.
 
 Widok `wyniki_przydzialu` uzupełnia brakujący `sektor` z bazy przy renderowaniu (backwards-compat dla starych przydziałów).
 
 ### 6.8 Struktura JSON `PrzydzialDzienny.dane`
 
-Klucze zewnętrzne: `"0"` (pracownicy "bez zmiany" bez żadnego dopasowania — tylko
-`__fillers__`, patrz 6.3), `"1"`/`"2"`/`"3"` (zmiany I–III), `"4"` (zmiana D, obecna tylko
+Klucze zewnętrzne: `"0"` (osoby bez zmiany lub z nieznaną zmianą, które nie dostały miejsca — tylko
+`__fillers__`, patrz 6.3 i 6.7), `"1"`/`"2"`/`"3"` (zmiany I–III), `"4"` (zmiana D, obecna tylko
 jeśli istnieje choć jeden pasujący pracownik), opcjonalnie `"__ostrzezenia_dzialow__"`
 (lista stringów — ostrzeżenia fuzzy-matchingu P2 w strefie niepewności [0.70, 0.85), patrz
 6.4). Obiekty przydzielonych pracowników mają trzy nowe pola audytowe: `dzial_ok`,
@@ -806,7 +856,7 @@ kosztowani jako przydzieleni.
 
 ### 7.1 `grupy_procesowe.py`
 
-Plik `apps/pracownicy/grupy_procesowe.py` zawiera stałą `GRUPY_PROCESOWE: list[dict]` — 57 grup procesowych, 158 czynności. Każda grupa:
+Plik `apps/pracownicy/grupy_procesowe.py` zawiera stałą `GRUPY_PROCESOWE: list[dict]` — 57 grup procesowych, 164 czynności. Każda grupa:
 
 ```python
 {
@@ -819,7 +869,7 @@ Plik `apps/pracownicy/grupy_procesowe.py` zawiera stałą `GRUPY_PROCESOWE: list
 }
 ```
 
-### 7.2 Funkcje module-level (views.py)
+### 7.2 Funkcje w `views/fuzzy_matching.py`
 
 | Symbol | Opis |
 |---|---|
@@ -830,7 +880,6 @@ Plik `apps/pracownicy/grupy_procesowe.py` zawiera stałą `GRUPY_PROCESOWE: list
 | `_nrm(s)` | Normalizacja: lowercase + collapse whitespace + usuń spację przed `)` lub `]` |
 | `_words(s)` | `_nrm` + usuń interpunkcję + filtr słów ≥ 3 znaki |
 | `_find_all_groups(nazwa)` | Fuzzy-match nazwy aktywności → lista grup |
-| `_sektor(arkusz)` | Wyciąga skrót sektora z nazwy arkusza: `"Struktura FF"` → `"FF"` |
 
 ### 7.3 Łańcuch dopasowań `_find_all_groups`
 
@@ -846,8 +895,10 @@ Plik `apps/pracownicy/grupy_procesowe.py` zawiera stałą `GRUPY_PROCESOWE: list
 ### 7.4 Widok macierzy procesowej (`/pracownicy/macierz-procesowa/`)
 
 Tryby (`?tryb=`):
-- `mapowanie` (domyślny) — tabela: aktywność DB × grupy procesowe
-- `ranking` — ranking pracowników per grupa procesowa
+- `ranking` (domyślny) — do 8 osób z najwyższą średnią oceną w każdej grupie procesowej
+- `mapowanie` — które czynności z macierzy istnieją w bazie (porównanie dokładnych nazw)
+
+Widok jest krokiem 3 workflow. Nie ma osobnej pozycji w menu.
 
 ---
 
@@ -855,7 +906,7 @@ Tryby (`?tryb=`):
 
 | Trigger | Data | Zawartość modalu |
 |---|---|---|
-| `.akt-modal-trigger` | `data-akt-klucz` (`"<zmiana>-<akt_pk>"`) | Grupy procesowe + czynności + pracownicy z oceną |
+| `.akt-modal-trigger` | `data-akt-klucz` (`"<zmiana>-<akt_pk>"`) | Grupy procesowe + czynności + przydzieleni pracownicy z oceną |
 | `.dzial-modal-trigger` | `data-dzial-nazwa` | Wszystkie grupy procesowe działu |
 | `.prac-modal-trigger` | `data-prac-pk` (`"etat-<pk>"` / `"apt-<pk>"`) | Top 4 kompetencje + ranking grup procesowych |
 
@@ -887,31 +938,36 @@ Widok przekazuje surowe struktury Pythona (`modal_data`, `worker_data`, `dzial_d
 /konta/logout/                                  → wylogowanie
 /konta/dashboard/                               → przekierowanie po roli
 
-/pracownicy/                                    → lista pracowników             [login]
+/pracownicy/                                    → lista pracowników             [rola]
 /pracownicy/<pk>/usun/                          → usuń pracownika (POST)        [admin]
 /pracownicy/usun-wszystkich/                    → usuń wszystkich (POST)        [admin]
-/pracownicy/<pk>/kompetencje/                   → kompetencje pracownika (AJAX) [login]
-/pracownicy/apt/                                → lista pracowników APT         [login]
-/pracownicy/plany/                              → lista planów dziennych        [login]
+/pracownicy/<pk>/kompetencje/                   → kompetencje pracownika (AJAX) [rola]
+/pracownicy/apt/                                → lista pracowników APT         [rola]
+/pracownicy/plany/                              → lista planów dziennych        [rola]
 /pracownicy/plany/<pk>/usun/                    → usuń plan (POST)              [admin]
-/pracownicy/plany/<pk>/przydziel/               → uruchom przydział (POST)      [login]
-/pracownicy/plany/<pk>/wyniki/                  → wyniki przydziału (GET)       [login]
-/pracownicy/macierz-procesowa/                  → macierz procesowa             [login]
+/pracownicy/plany/<pk>/przydziel/               → uruchom przydział (POST)      [rola]
+/pracownicy/plany/<pk>/wyniki/                  → wyniki przydziału (GET)       [rola]
+/pracownicy/plany/<pk>/wyniki/excel/            → wyniki jako plik Excel        [rola]
+/pracownicy/macierz-procesowa/                  → macierz procesowa             [rola]
 
-/import/plan-zmianowy/                          → import planu zmianowego       [login]
-/import/pracownicy/                             → import pracowników            [login]
-/import/pracownicy-apt/                         → import pracowników APT        [login]
+/import/plan-zmianowy/                          → import planu zmianowego       [rola]
+/import/pracownicy/                             → import pracowników            [rola]
+/import/pracownicy-apt/                         → import pracowników APT        [rola]
 
-/stanowiska/                                    → lista stanowisk               [login]
-/stanowiska/<pk>/                               → podgląd stanowiska            [login]
+/stanowiska/                                    → lista stanowisk               [rola]
+/stanowiska/<pk>/                               → podgląd stanowiska            [rola]
 /stanowiska/dodaj/                              → dodaj stanowisko              [admin]
 /stanowiska/<pk>/edytuj/                        → edytuj stanowisko             [admin]
 /stanowiska/<pk>/usun/                          → usuń stanowisko (POST)        [admin]
 
-/przydzialy/                                    → dashboard obsady (stub)       [login]
+/przydzialy/                                    → dashboard obsady (stub)       [rola]
+
+/notatki/                                       → lista notatek (JSON)          [rola]
+/notatki/dodaj/                                 → dodaj notatkę (POST)          [rola]
+/notatki/<pk>/usun/                             → usuń notatkę (POST)           [rola]
 ```
 
-Legenda: `[login]` = wymaga zalogowania, `[admin]` = wymaga roli `admin` (403 dla innych ról).
+Legenda: `[rola]` = wymaga dowolnej roli (`hr`, `kierownik`, `admin`), konto bez roli dostaje 403; `[admin]` = wymaga roli `admin` (403 dla innych ról).
 
 **Namespace `pracownicy`** — URL-e `/pracownicy/*`
 **Namespace `import_danych`** — URL-e `/import/*`
@@ -925,9 +981,9 @@ Wszystkie zmienne czytane są wyłącznie przez `django-environ` (`env(...)`). B
 | Zmienna | Wymagana | Opis |
 |---|---|---|
 | `SECRET_KEY` | Tak | Klucz Django (min. 50 znaków, losowy) |
-| `DEBUG` | Tak | `True` (dev) / `False` (prod) |
+| `DEBUG` | Nie | `True` (dev) / `False` (prod, wartość domyślna) |
 | `ALLOWED_HOSTS` | Tak | Lista hostów oddzielona przecinkami |
-| `DATABASE_URL` | Tak | URL bazy: `sqlite:///db.sqlite3` lub `postgres://user:pass@host/db` |
+| `DATABASE_URL` | Nie | URL bazy, domyślnie plik `db.sqlite3`. PostgreSQL: `postgres://user:pass@host/db` (wymaga `psycopg`) |
 | `MAX_IMPORT_FILE_SIZE_MB` | Nie | Limit rozmiaru pliku importu Excel (domyślnie `10`) |
 | `PRZYDZIAL_PENALTY_DZIAL` | Nie | Kara P2 za niezgodny dział, silnik przydziału (domyślnie `10000`) |
 | `PRZYDZIAL_KOSZT_MAX_KOMPETENCJI` | Nie | Maksymalny koszt P3 wynikający z kompetencji (domyślnie `10`) |
@@ -946,6 +1002,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 ```
 
+> **Uwaga proxy:** ustawienia nie zawierają `SECURE_PROXY_SSL_HEADER`. Jeśli HTTPS kończy się na serwerze pośredniczącym, strona może przekierowywać w kółko. Sprawdź to przed wdrożeniem.
+>
 > **Uwaga HSTS:** Po pierwszym wdrożeniu z `HSTS_PRELOAD = True` domena jest blokowana w przeglądarkach na 1 rok. Upewnij się, że SSL działa poprawnie przed wdrożeniem.
 
 ---
@@ -964,10 +1022,11 @@ X_FRAME_OPTIONS = 'DENY'
 | `@tylko_kierownik` | `kierownik`, `admin` |
 | `@hr_lub_kierownik` | wszystkie trzy role |
 
-> `@tylko_hr`, `@tylko_kierownik`, `@hr_lub_kierownik` są zdefiniowane, ale obecnie **nie są
-> użyte w żadnym widoku** — jedynym aktywnie stosowanym decoratorem jest `@wymaga_roli(...)`.
+> `@hr_lub_kierownik` chroni wszystkie widoki z danymi, a `@wymaga_roli('admin')` operacje
+> usuwania i zmiany stanowisk. `@tylko_hr` i `@tylko_kierownik` nie są obecnie używane.
+> Superużytkownik Django przechodzi każdą kontrolę, nawet bez profilu z rolą.
 
-**Zachowanie:** niezalogowany → redirect na `/konta/login/`; zalogowany z złą rolą → HTTP 403 (strona `konta/brak_dostepu.html`), nie redirect.
+**Zachowanie:** niezalogowany → redirect na `/konta/login/`; zalogowany ze złą rolą lub bez roli → HTTP 403 (strona `konta/brak_dostepu.html`), nie redirect.
 
 **Widoki wymagające roli `admin`:** `usun_pracownika`, `usun_wszystkich`, `usun_plan` (pracownicy);
 `dodaj`, `edytuj`, `usun` (stanowiska).
@@ -988,7 +1047,7 @@ AXES_RESET_ON_SUCCESS = True    # odblokuj przy pomyślnym logowaniu
 AXES_LOCKOUT_TEMPLATE = 'konta/zablokowany.html'
 ```
 
-Użytkownik zablokowanego konta widzi stronę `konta/zablokowany.html`. Odblokowanie ręczne: `python manage.py axes_reset` lub przez panel admina (`Axes > Access Attempts`).
+Użytkownik zablokowanego konta widzi stronę `konta/zablokowany.html` (HTTP 429). Odblokowanie ręczne: `python manage.py axes_reset` lub przez panel admina (`Axes > Access Attempts`).
 
 Middleware `axes.middleware.AxesMiddleware` musi być ostatnim w `MIDDLEWARE`. Backend `axes.backends.AxesStandaloneBackend` musi być **pierwszy** w `AUTHENTICATION_BACKENDS`.
 
@@ -1008,6 +1067,7 @@ Dane modali (`modal_data`, `worker_data`, `dzial_data`) przekazywane jako surowe
 - Rozmiar ≤ `MAX_IMPORT_FILE_SIZE_MB` MB (domyślnie 10)
 - Rzuca `django.core.exceptions.ValidationError` z czytelnym komunikatem
 - Stosowana we wszystkich trzech widokach importu
+- Nie sprawdza zawartości. Uszkodzony plik zatrzymuje dopiero parser
 
 ---
 
@@ -1017,7 +1077,9 @@ Dane modali (`modal_data`, `worker_data`, `dzial_data`) przekazywane jako surowe
 
 - **Nie jest** w `STATICFILES_DIRS` ani serwowany żadnym URL-em
 - Nie jest dostępny publicznie przez WhiteNoise
-- Pliki kasowane po zatwierdzeniu (`tmp_path.unlink(missing_ok=True)`)
+- Pliki kasowane po zatwierdzeniu (`tmp_path.unlink(missing_ok=True)`), także gdy zapis się nie uda
+- Podgląd można otworzyć tylko po poprawnym UUID (`_plik_podgladu()` w `views/utils.py`)
+- Porzucone podglądy zostają na dysku i zawierają dane osobowe. Nie są usuwane automatycznie
 
 **Management command czyszczący stare pliki:**
 
@@ -1035,17 +1097,44 @@ Rekomendowany cron (codziennie o 3:00):
 
 ---
 
-## 12. Uruchomienie projektu (dev)
+### 11.6 Testy
 
 ```bash
-# Aktywacja venv (Windows, PowerShell)
-.venv\Scripts\Activate.ps1
+python manage.py test
+```
 
+| Plik | Testów | Zakres |
+|---|---:|---|
+| `apps/konta/tests.py` | 10 | uprawnienia do usuwania |
+| `apps/pracownicy/tests.py` | 29 | zasady przydziału, zmiana D, eksport Excel |
+| `apps/pracownicy/tests_bezpieczenstwo.py` | 11 | podglądy importu, role, formuły w Excelu, blokada logowania |
+| `apps/pracownicy/tests_import.py` | 17 | import pracowników i planu, imiennicy, kody departamentów, lista planów, zakładka „Inne" |
+
+Testy uruchamiaj z `DEBUG=True`. Przy `DEBUG=False` część nie przechodzi, bo aplikacja przekierowuje na HTTPS. Parser APT nie ma jeszcze własnych testów, a parser planu ma test błędów formuł.
+
+---
+
+## 12. Uruchomienie projektu (dev)
+
+```powershell
+# Środowisko (Windows, PowerShell)
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python manage.py migrate          # w tym migracje axes (axes.0001–0010)
+
+# Ustawienia
+Copy-Item .env.example .env
+```
+
+W pliku `.env` ustaw `DEBUG=True`, własny `SECRET_KEY` (polecenie jest w szablonie) i `ALLOWED_HOSTS=127.0.0.1,localhost`. Przy `DEBUG=False` aplikacja przekierowuje na HTTPS, którego serwer deweloperski nie obsługuje.
+
+```powershell
+python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
+
+Superużytkownik ma pełny dostęp bez profilu. Link do panelu admina w menu zobaczy po dodaniu profilu z rolą `admin`. Pozostałym kontom nadaj rolę w `/admin/` → Profile.
 
 Aplikacja: `http://127.0.0.1:8000/`
 
@@ -1058,27 +1147,32 @@ Aplikacja: `http://127.0.0.1:8000/`
 | Kolumna | Indeks (0-based) | Zawartość |
 |---|---|---|
 | A | 0 | Nazwa aktywności |
-| B | 1 | `'Bufor'` — wiersz nagłówka działu |
-| C | 2 | Wolumen |
+| B | 1 | `'Bufor'` oznacza nagłówek działu (nazwa działu jest w kolumnie A) |
+| J / U / AF | 9 / 20 / 31 | Wolumen zmiany I / II / III |
 | L–S | 11–18 | Zmiana I, godziny 6–13 |
 | W–AD | 22–29 | Zmiana II, godziny 14–21 |
 | AH–AO | 33–40 | Zmiana III, godziny 22–23, 0–5 |
+
+Arkusz `PLAN NEW`. Pomijane są wiersze przed pierwszym nagłówkiem działu i wiersze o nazwie takiej jak dział.
 
 ---
 
 ### 13.2 Macierz kompetencji — `KOMPETENCJE_PRACOWNIKÓW_ACT_NEW.xlsx`
 
 - Kolumna 0: `departament` (np. `FF`, `IN`, `OB.`, `APT 1`)
-- Kolumna 11: `zmiana_grupa`
+- Kolumny 1, 2, 5, 6: nazwisko, imię, numer ewidencyjny, data zatrudnienia
+- Kolumny 9–11: dział, zmiana i grupa, używane tylko do rozróżniania imienników
+- Arkusz `Wynik finalny`, a gdy go nie ma, wszystkie arkusze. Nagłówki ocen w wierszach 3–5, dane od wiersza 7
 - Kolumny 14+: aktywności, wartość = ocena (tylko > 0 zapisywana)
-- Pomijane: kolumny z `'prasa'` w nazwie działu
+- Pomijane: kolumny działu o nazwie dokładnie `prasa`
 
 ---
 
 ### 13.3 Struktura i absencje — `Struktura___Grafik___Absencje_NEW.xlsx`
 
-- Arkusze: `Struktura IB`, `Struktura OB`, `Struktura FF`, `Struktura PR`, `Struktura ZW`
+- Arkusze: `Struktura IN` lub `Struktura IB`, `Struktura OB`, `Struktura FF`, `Struktura PR`, `Struktura ZW`
 - Wiersz 6 = nagłówki, wiersz 7+ = dane pracowników
+- Kolumny rozpoznawane po nagłówku: Nazwisko, Imię, Nr ewidencyjny, Data zatrudnienia, Stanowisko, Strefa, Dział, Zmiana, Zmiana grupa, Przełożony
 - Kolumny z datą `DD.MM.YYYY` w nagłówku → `AbsencjaPracownika`
 - Nazwa arkusza zapisywana w `Pracownik.arkusz`
 
@@ -1086,20 +1180,37 @@ Aplikacja: `http://127.0.0.1:8000/`
 
 ### 13.4 Pracownicy APT — `PracownicyAPT*.xlsx`
 
-Arkusz `PracownicyAPT01`. Kolumny 2,3,4,5,6,8,9,10,13–18 → oceny dla kolumn APT 1–14.
+Arkusz `PracownicyAPT01`, dane od wiersza 2.
+
+| Indeks (0-based) | Zawartość |
+|---|---|
+| 0, 1 | Nazwisko, imię |
+| 2–6 | Oceny, kolumny APT 1–5 |
+| 7 | Agencja |
+| 8–10 | Oceny, kolumny APT 6–8 |
+| 11, 12 | Płeć, grupa |
+| 13–18 | Oceny, kolumny APT 9–14 |
 
 ---
 
 ## 14. Znane ograniczenia
 
+Pełna lista z priorytetami i propozycjami napraw: `TECH_DEBT_AUDIT.md`.
+
 | Kwestia | Status |
 |---|---|
+| Brak kopii zapasowych | Aplikacja ich nie tworzy, a import pracowników kasuje poprzednią listę. Kopię bazy trzeba robić osobno |
+| Oceny APT | Działają tylko z mapowaniem `KolumnaAPT`. Ocena działu trafia do jednej, pierwszej pasującej aktywności |
+| Import planu | Powtórzony wiersz (aktywność, dział) jest pomijany bez ostrzeżenia |
+| Stare wyniki | Litery zmian pochodzą z bieżącej konfiguracji. Po imporcie pracowników okienka starych wyników tracą kompetencje |
+| Imiennicy bez numeru ewidencyjnego | Są osobnymi rekordami, ale dopasowanie danych z dwóch plików może być błędne |
+| Zmiana D | Jej aktywności są liczone także na zmianach I–III |
+| `STATICFILES_STORAGE` w `settings.py` | Django 5.1+ ignoruje to ustawienie, więc kompresja i wersjonowanie plików WhiteNoise nie działają. Zastępuje je `STORAGES` |
 | Obsada stanowisk w `/stanowiska/` i `/przydzialy/` | Stub (0) — stary model `PlanZmiany` usunięty, nowy system przydziału (`apps.pracownicy`) jeszcze nie podpięty pod `_pracownicy_ze_stanowiska()` |
 | 3 aktywności bez grupy procesowej | `SKU do przyjęcia`, `Struktura`, `Suma do Przyjęcia` — metryki agregatowe |
 | Absencje dla planów bez `data_planu` | Nie są sprawdzane — flaga `nieobecny` zawsze `False` |
-| Zmiana D — brak danych godzinowych z pliku | Aktywności Zmiany D nie mają zapotrzebowania godzinowego w standardowym formacie planu; tabela godzinowa wyświetla się dynamicznie z dostępnych danych |
-| Panel "Notatki" — brak kontroli własności | Dowolny zalogowany użytkownik może usunąć notatkę dowolnego innego użytkownika. UI (przycisk usuń widoczny na każdej notatce, niezależnie od autora) sugeruje że to świadomy projekt "wspólnego notatnika zespołu", nie przeoczenie — ale warto potwierdzić z właścicielem produktu |
-| `@tylko_hr`, `@tylko_kierownik`, `@hr_lub_kierownik` | Zdefiniowane w `apps/konta/decorators.py`, ale nieużywane w żadnym widoku |
+| Panel "Notatki" — brak kontroli własności | Dowolny użytkownik z rolą może usunąć notatkę dowolnego innego użytkownika. UI (przycisk usuń widoczny na każdej notatce, niezależnie od autora) sugeruje że to świadomy projekt "wspólnego notatnika zespołu", nie przeoczenie — ale warto potwierdzić z właścicielem produktu |
+| `@tylko_hr`, `@tylko_kierownik` | Zdefiniowane w `apps/konta/decorators.py`, ale nieużywane w żadnym widoku |
 
 **Usunięte w ramach porządkowania długu technologicznego (2026-08-03):** moduł rekrutacji
 (`apps.rekruci`, model `Rekrut` — zero rekordów w bazie), `apps.scoring` (silnik scoringowy
@@ -1112,4 +1223,4 @@ kodu z ukrytym `NameError` w `stanowiska/views.py`, oraz kilka miejsc z nadmiern
 
 ---
 
-*Dokumentacja zaktualizowana: 2026-08-03 | System Magazynowy v2.6 — porządkowanie długu technologicznego (usunięcie modułu rekrutacji i zależnego kodu)*
+*Dokumentacja zaktualizowana: 2027-01-01 | System Magazynowy v2.7 — bezpieczny import pracowników, rozróżnianie imienników, eksport Excel, workflow*

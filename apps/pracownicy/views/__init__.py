@@ -20,6 +20,7 @@ Re-eksportuje wszystkie widoki i `_wykonaj_przydzial`, żeby `apps.pracownicy.ur
 `apps.pracownicy.urls_import` (wzorzec `from . import views; views.nazwa_widoku`)
 i `apps.pracownicy.tests` (`from .views import _wykonaj_przydzial`) działały bez zmian.
 """
+# Listy, szczegóły i usuwanie
 from .crud import (
     kompetencje_pracownika,
     lista,
@@ -29,10 +30,13 @@ from .crud import (
     usun_pracownika,
     usun_wszystkich,
 )
+# Trzy importy z Excela
 from .import_apt import import_pracownicy_apt
 from .import_etat import import_pracownicy
 from .import_plan import import_plan_zmianowy
+# Ranking osób w grupach prac
 from .macierz import macierz_procesowa
+# Algorytm przydziału, strona wyników i plik Excel
 from .przydzial import (
     _wykonaj_przydzial,
     eksport_przydzialu_xlsx,
@@ -40,6 +44,7 @@ from .przydzial import (
     wyniki_przydzialu,
 )
 
+# Oficjalna lista tego, co ten pakiet udostępnia reszcie aplikacji
 __all__ = [
     'kompetencje_pracownika',
     'lista',

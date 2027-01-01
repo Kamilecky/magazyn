@@ -16,6 +16,7 @@
           System automatycznie zidentyfikuje kolumny z imieniem, nazwiskiem oraz stanowiskami —
           nawet jeśli kolumny mają niestandardowe nazwy lub kolejność.
         </p>
+        {# Nazwy stanowisk, które rozpoznawał dawny import #}
         <p class="text-muted small mb-1">Obsługiwane stanowiska:</p>
         <div class="mb-3 d-flex flex-wrap gap-1">
           <span class="badge bg-secondary">PTS 4</span>
@@ -31,6 +32,7 @@
           Jeśli pracownik o danym imieniu i nazwisku już istnieje w bazie, jego stanowiska
           zostaną zaktualizowane (rekord nie zostanie zduplikowany).
         </p>
+        {# Formularz wyboru pliku #}
         <form method="post" enctype="multipart/form-data" id="importForm">
           {% csrf_token %}
           <div class="mb-3">

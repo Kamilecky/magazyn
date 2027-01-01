@@ -104,31 +104,38 @@ def import_plan_zmianowy(request):
         messages.error(request, 'Nie wybrano pliku.')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'konfig_zmian': KonfiguracjaZmian.pobierz(),
             'workflow': workflow,
         })
 
+    # Kontrola pliku (rozszerzenie i rozmiar), zanim cokolwiek z niego czytamy
     try:
         waliduj_plik_importu(plik)
     except ValidationError as exc:
         messages.error(request, exc.message)
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'konfig_zmian': KonfiguracjaZmian.pobierz(),
             'workflow': workflow,
         })
 
+    # Odczyt Excela. Błąd układu pliku kończy się komunikatem, a nie awarią strony
     try:
         wiersze, ostrzezenia = parsuj_plan_dzienny(plik)
     except Exception as exc:
         messages.error(request, f'Błąd parsowania pliku: {exc}')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'konfig_zmian': KonfiguracjaZmian.pobierz(),
             'workflow': workflow,
         })
 
+    # Plik poprawny, ale bez czynności: zwykle inny arkusz niż „PLAN NEW”
     if not wiersze:
         messages.error(request, 'Nie znaleziono danych aktywności w pliku. Sprawdź czy arkusz nosi nazwę „PLAN NEW".')
         return render(request, 'pracownicy/import_plan_zmianowy.html', {
             'plany_count': plany_count,
+            'konfig_zmian': KonfiguracjaZmian.pobierz(),
             'workflow': workflow,
         })
 

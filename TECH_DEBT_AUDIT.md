@@ -4,7 +4,7 @@ Data: 2027-01-01. Stan kodu: commit `f926fca` z gałęzi `main` oraz 67 niezacom
 
 > **Nie commituj tego pliku, dopóki repozytorium jest publiczne.** Opisuje niezałatane luki (TD-001, TD-008).
 
-> **Stan napraw (2027-01-01):** TD-002, TD-003, TD-004 i TD-007 są naprawione w kodzie (jeszcze bez commita), a import pracowników (część TD-009) ma testy w `apps/pracownicy/tests_import.py`. Z TD-003 otwarte pozostaje pytanie, czy `PR` ma pasować do „KDR + Uzupełnienia”. Reszta raportu opisuje stan sprzed napraw, więc numery linii w zmienionych plikach mogą się różnić.
+> **Stan napraw (2027-01-01):** TD-002, TD-003, TD-004 i TD-007 są naprawione w kodzie (jeszcze bez commita), a import pracowników (część TD-009) ma testy w `apps/pracownicy/tests_import.py`. Z TD-003 otwarte pozostaje pytanie, czy `PR` ma pasować do „KDR + Uzupełnienia”. Naprawione są też: TD-020, widoczność osób bez znanej zmiany (część TD-005), ostrzeżenia o błędach formuł w godzinach (część TD-006) i zakładka „Inne” (część TD-027). Reszta raportu opisuje stan sprzed napraw, więc numery linii w zmienionych plikach mogą się różnić.
 
 ## 1. Podsumowanie
 

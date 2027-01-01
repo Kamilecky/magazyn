@@ -125,16 +125,26 @@ def parsuj_plan_dzienny(plik) -> tuple[list[WierszPlanu], list[str]]:
 
         # Odczytaj 8 wartości godzinowych dla każdej z 3 zmian (razem 24 punkty)
         godziny = {}
-        for zmiana, start_col, hours in (
-            (1, COL_HOURS_I, ZMIANA_GODZINY[1]),
-            (2, COL_HOURS_II, ZMIANA_GODZINY[2]),
-            (3, COL_HOURS_III, ZMIANA_GODZINY[3]),
+        for zmiana, nazwa, start_col, hours in (
+            (1, 'I', COL_HOURS_I, ZMIANA_GODZINY[1]),
+            (2, 'II', COL_HOURS_II, ZMIANA_GODZINY[2]),
+            (3, 'III', COL_HOURS_III, ZMIANA_GODZINY[3]),
         ):
             g = {}
+            bledne: list[int] = []  # godziny, w których komórka zawiera błąd formuły
             for i, h in enumerate(hours):
                 ci = start_col + i
-                g[h] = _to_float(row[ci] if ci < len(row) else None)
+                val = row[ci] if ci < len(row) else None
+                if _is_error(val):
+                    bledne.append(h)
+                g[h] = _to_float(val)
             godziny[zmiana] = g
+            # Jedno ostrzeżenie na zmianę, bo zepsuta formuła zwykle psuje cały wiersz
+            if bledne:
+                ostrzezenia.append(
+                    f'Błąd formuły w liczbie osób — wiersz „{aktywnosc}" (dział {aktualny_dzial}), '
+                    f'zmiana {nazwa}, godziny: {", ".join(map(str, bledne))}. Traktowane jako 0 osób'
+                )
 
         wiersze.append(WierszPlanu(
             dzial=aktualny_dzial,

@@ -500,6 +500,7 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
 
         # Godziny D: agregacja max ze wszystkich zmian (D obejmuje cały dzień)
         d_act_godziny: dict[int, dict[int, float]] = {}
+        # Z każdej godziny bierzemy największą potrzebę, a nie sumę zmian
         for akt_pk in d_akt_pks:
             agg: dict[int, float] = {}
             for z in (1, 2, 3):
@@ -508,6 +509,7 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
             if agg:
                 d_act_godziny[akt_pk] = agg
 
+        # Liczba miejsc = największa potrzeba w ciągu dnia, zaokrąglona w górę do całych osób
         d_shift_acts: list[tuple] = []
         for akt_pk in sorted(d_akt_pks):
             g = d_act_godziny.get(akt_pk)
@@ -517,18 +519,23 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
             if max_wym <= 0:
                 continue
             d_shift_acts.append((akt_pk, math.ceil(max_wym), g))
+        # Od czynności potrzebujących najwięcej ludzi
         d_shift_acts.sort(key=lambda x: -x[1])
 
+        # Podręczne zestawienia: miejsca i godziny czynności oraz same numery czynności
         d_akt_meta: dict[int, tuple] = {apk: (cap, g) for apk, cap, g in d_shift_acts}
         d_shift_akt_pks = {apk for apk, _, _ in d_shift_acts}
 
+        # Kto może pracować na zmianie D: obecni etatowi i agencyjni z grupą na literę D
         d_eligible_etat = [pk for pk in d_prac_pks if pk not in nieobecni_pks]
         d_eligible_apt = [apt.pk for apt in apt_pracownicy if (apt.grupa or '').upper().startswith(litera_d)]
 
+        # Właściwy przydział, według tych samych zasad co dla zmian I–III
         d_akt_assignments, d_uzyci_etat, d_uzyci_apt = _rozwiaz_bucket(
             d_eligible_etat, d_eligible_apt, d_shift_acts
         )
 
+        # Kto został bez miejsca
         d_unassigned = {pk for pk in d_eligible_etat if pk not in d_uzyci_etat}
         d_unassigned_apt = {pk for pk in d_eligible_apt if pk not in d_uzyci_apt}
 
@@ -570,6 +577,7 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
                                   'sektor': _sektor(p.arkusz),
                                   'wynik': None, 'zapychacz': True, 'apt': False})
                 globally_absent_shown.add(p.pk)
+        # Agencyjni bez miejsca. „capacity” = pasują, ale brakło miejsc, „no_match” = nic nie pasuje
         for apt_pk in d_unassigned_apt:
             obj = apt_pk_to_p[apt_pk]
             powod_apt_d = ('capacity' if any(comp_apt.get((apt_pk, apk), 0.0) > 0 for apk in d_shift_akt_pks)
@@ -578,6 +586,7 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
                               'zmiana_grupa': obj.grupa,
                               'nieobecny': False, 'powod': powod_apt_d,
                               'wynik': None, 'zapychacz': True, 'apt': True})
+        # Zbierz wszystkich bez miejsca w jedną pozycję i policz powody
         if d_fillers:
             d_powody = {
                 'nieobecny': sum(1 for f in d_fillers if f.get('nieobecny')),
@@ -712,13 +721,39 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
             }
 
     # ═══ KROK 9: lista osób bez miejsca i ostrzeżenia ═══
-    # Pracownicy "bez zmiany" bez żadnego dopasowania + nieobecni bez zmiany → sekcja "0"
+    # Pracownicy "bez zmiany" bez żadnego dopasowania + nieobecni bez zmiany + osoby z pustą
+    # lub nieznaną literą zmiany → sekcja "0"
     bez_zmiany_remaining = [
         p for p in bez_zmiany_prac
         if p.pk in unassigned_bz_pks or p.pk in nieobecni_pks
     ]
-    if bez_zmiany_remaining:
-        bz_fillers = sorted([
+    # Osoby, których nie ma jeszcze nigdzie w wyniku: mają pustą lub nieznaną literę zmiany
+    # (albo są z agencji i brygady D, a zmiany D dziś nie ma). Bez tego zniknęłyby bez śladu.
+    pokazani = {
+        (bool(w.get('apt')), w['pk'])
+        for zmiana_dane in result.values()
+        for akt_dane in zmiana_dane.values()
+        for w in akt_dane['pracownicy']
+    } | {(False, p.pk) for p in bez_zmiany_remaining}
+    litery = list(litera_map.values())
+    pominieci = [
+        {'pk': p.pk, 'imie': p.imie, 'nazwisko': p.nazwisko,
+         'zmiana_grupa': p.zmiana_grupa or p.zmiana, 'nieobecny': p.pk in nieobecni_pks,
+         'powod': 'nieobecny' if p.pk in nieobecni_pks else 'no_shift',
+         'sektor': _sektor(p.arkusz),
+         'wynik': None, 'zapychacz': True, 'apt': False}
+        for p in pracownicy if (False, p.pk) not in pokazani
+    ] + [
+        {'pk': a.pk, 'imie': a.imie, 'nazwisko': a.nazwisko,
+         'zmiana_grupa': a.grupa, 'nieobecny': False,
+         'powod': ('no_match' if any(przydzial_flow.apt_pasuje_zmiana(a, lit) for lit in litery)
+                   else 'no_shift'),
+         'wynik': None, 'zapychacz': True, 'apt': True}
+        for a in apt_pracownicy if (True, a.pk) not in pokazani
+    ]
+    # Ta sama budowa wpisu co na innych zmianach, dzięki temu strona wyników ich nie odróżnia
+    if bez_zmiany_remaining or pominieci:
+        bz_fillers = sorted(pominieci + [
             {'pk': p.pk, 'imie': p.imie, 'nazwisko': p.nazwisko,
              'zmiana_grupa': '', 'nieobecny': p.pk in nieobecni_pks,
              'powod': 'nieobecny' if p.pk in nieobecni_pks else 'no_match',
@@ -735,7 +770,8 @@ def _wykonaj_przydzial(plan: PlanDzienny) -> dict:
                 'powody': {
                     'nieobecny': sum(1 for f in bz_fillers if f['nieobecny']),
                     'capacity': 0,
-                    'no_match': sum(1 for f in bz_fillers if not f['nieobecny']),
+                    'no_match': sum(1 for f in bz_fillers if f['powod'] == 'no_match'),
+                    'no_shift': sum(1 for f in bz_fillers if f['powod'] == 'no_shift'),
                 },
                 'godziny': {},
             }
@@ -1040,11 +1076,13 @@ def wyniki_przydzialu(request, pk):
     # dzial_modal_data: nazwa_działu → grupy procesowe wszystkich aktywności tego działu
     # Używane przez kliknięcie na nagłówek działu (.dzial-modal-trigger)
     dzial_modal_data: dict[str, dict] = {}
+    # Przejdź po wszystkich działach ze wszystkich zmian. Każdy dział opisujemy tylko raz
     for _zd in zmiany_dane.values():
         for _dzial_nazwa, _akts_d in _zd['dzialy'].items():
             if _dzial_nazwa in dzial_modal_data or _dzial_nazwa == '(bez przypisanej aktywności)':
                 continue
             _groups_for_dzial: dict[int, dict] = {}
+            # Zbierz grupy procesowe czynności tego działu, bez powtórzeń
             for _akt_d in _akts_d:
                 _an = _akt_d.get('nazwa', '')
                 for _grp_d in _find_all_groups(_an):
@@ -1052,6 +1090,7 @@ def wyniki_przydzialu(request, pk):
                         _groups_for_dzial[_grp_d['nr']] = {
                             'nr': _grp_d['nr'],
                             'nazwa': _grp_d['nazwa'],
+                            # w_db: czy czynność z grupy istnieje w naszej bazie
                             'czynnosci': [
                                 {'nazwa': _c, 'w_db': _c in _db_akt_names}
                                 for _c in _grp_d['czynnosci']
@@ -1061,6 +1100,7 @@ def wyniki_przydzialu(request, pk):
                 'groups': sorted(_groups_for_dzial.values(), key=lambda x: x['nr']),
             }
 
+    # Komplet danych dla strony wyników. Zmiana „0” (bez zmiany) zawsze na końcu
     return render(request, 'pracownicy/wyniki_przydzialu.html', {
         'plan': plan,
         'przydzial': przydzial,

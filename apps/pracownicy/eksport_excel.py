@@ -41,6 +41,7 @@ POWOD_OPIS = {
     'capacity': 'Pasuje, ale brak wolnych miejsc',
     'no_match': 'Brak pasującej aktywności',
     'no_activities': 'Brak aktywności na tej zmianie',
+    'no_shift': 'Brak lub nieznana litera zmiany',
 }
 
 # ── Style ─────────────────────────────────────────────────────────────────────
@@ -177,6 +178,7 @@ def _arkusz_podsumowanie(ws, plan, dane: dict, litera_map: dict, wygenerowano) -
 # Arkusz "Przydział": jeden wiersz na przydzielonego pracownika
 def _arkusz_przydzial(ws, dane: dict, litera_map: dict) -> None:
     ws.title = 'Przydział'
+    # Nagłówki kolumn i ich szerokość w Excelu
     kolumny = [
         ('Zmiana', 24), ('Dział', 22), ('Aktywność', 34), ('Nazwisko', 18), ('Imię', 14),
         ('Typ', 8), ('Grupa zmianowa', 10), (f'Kompetencja (0–{WYNIK_MAX})', 12),
@@ -184,13 +186,16 @@ def _arkusz_przydzial(ws, dane: dict, litera_map: dict) -> None:
     ]
     _naglowek(ws, 1, kolumny)
     row = 2
+    # Zmiana po zmianie, czynność po czynności, osoba po osobie
     for zk in _zmiany_kolejno(dane):
+        # „0” to osoby bez zmiany. Nie mają przydziału, są w arkuszu „Nieprzydzieleni”
         if zk == '0':
             continue
         zmiana = _nazwa_zmiany(int(zk), litera_map)
         for akt in _aktywnosci(dane[zk]):
             for p in akt.get('pracownicy', []):
                 apt = bool(p.get('apt'))
+                # Starsze wyniki nie mają tej informacji, wtedy komórka zostaje pusta
                 dzial_ok = p.get('dzial_ok')
                 wartosci = [
                     zmiana, akt.get('dzial') or '(bez działu)', akt.get('nazwa', ''),
@@ -200,14 +205,17 @@ def _arkusz_przydzial(ws, dane: dict, litera_map: dict) -> None:
                     '' if dzial_ok is None else ('TAK' if dzial_ok else 'NIE'),
                     p.get('fuzzy_score'),
                 ]
+                # Wpisz wartości do wiersza. Agencyjni (APT) dostają osobny kolor tła
                 for col, v in enumerate(wartosci, 1):
                     c = ws.cell(row=row, column=col, value=v)
                     if col >= 6:
                         c.alignment = _CENTER
                     if apt:
                         c.fill = _APT_FILL
+                # Zaokrąglenia: kompetencja do 0,1, podobieństwo działu do 0,01
                 ws.cell(row=row, column=8).number_format = '0.0'
                 ws.cell(row=row, column=10).number_format = '0.00'
+                # Osobę skierowaną do obcego działu wyróżnia czerwone „NIE”
                 if dzial_ok is False:
                     ws.cell(row=row, column=9).font = _BAD_FONT
                 row += 1
@@ -225,6 +233,7 @@ def _arkusz_przydzial(ws, dane: dict, litera_map: dict) -> None:
 # Arkusz "Obsadzenie": jeden wiersz na aktywność z brakami i statusem
 def _arkusz_obsadzenie(ws, dane: dict, litera_map: dict) -> None:
     ws.title = 'Obsadzenie'
+    # Nagłówki kolumn i ich szerokość w Excelu
     kolumny = [
         ('Zmiana', 24), ('Dział', 22), ('Aktywność', 34), ('Wymagane', 10),
         ('Przydzieleni', 11), ('w tym APT', 9), ('Brak', 8), ('Status', 12),
@@ -239,7 +248,9 @@ def _arkusz_obsadzenie(ws, dane: dict, litera_map: dict) -> None:
         for akt in _aktywnosci(dane[zk]):
             prac = akt.get('pracownicy', [])
             wymagana = akt.get('wymagana', 0)
+            # Ilu osób brakuje. Nadwyżka nie daje liczby ujemnej, tylko 0
             brak = max(wymagana - len(prac), 0)
+            # Średnia liczy tylko osoby z oceną, bo brak oceny to nie zero
             wyniki = [p['wynik'] for p in prac if p.get('wynik') is not None]
             wartosci = [
                 zmiana, akt.get('dzial') or '(bez działu)', akt.get('nazwa', ''),
@@ -248,12 +259,14 @@ def _arkusz_obsadzenie(ws, dane: dict, litera_map: dict) -> None:
                 round(sum(wyniki) / len(wyniki), 1) if wyniki else None,
                 ', '.join(f"{p.get('nazwisko', '')} {p.get('imie', '')}".strip() for p in prac),
             ]
+            # Wpisz wartości do wiersza, liczby wyśrodkowane
             for col, v in enumerate(wartosci, 1):
                 c = ws.cell(row=row, column=col, value=v)
                 if 4 <= col <= 9:
                     c.alignment = _CENTER
             ws.cell(row=row, column=9).number_format = '0.0'
             ws.cell(row=row, column=10).alignment = _WRAP
+            # Status na zielono (komplet) albo na czerwono (brakuje ludzi)
             status = ws.cell(row=row, column=8)
             status.fill, status.font = (_OK_FILL, _OK_FONT) if brak == 0 else (_BAD_FILL, _BAD_FONT)
             if brak:
@@ -265,16 +278,19 @@ def _arkusz_obsadzenie(ws, dane: dict, litera_map: dict) -> None:
 # Arkusz "Nieprzydzieleni": fillers ze wszystkich zmian z czytelnym powodem
 def _arkusz_nieprzydzieleni(ws, dane: dict, litera_map: dict) -> None:
     ws.title = 'Nieprzydzieleni'
+    # Nagłówki kolumn i ich szerokość w Excelu
     kolumny = [
         ('Zmiana', 24), ('Nazwisko', 18), ('Imię', 14), ('Typ', 8),
         ('Grupa zmianowa', 10), ('Sektor', 10), ('Powód', 34),
     ]
     _naglowek(ws, 1, kolumny)
     row = 2
+    # Tu uwzględniamy też „0”, czyli osoby bez przypisanej zmiany
     for zk in _zmiany_kolejno(dane):
         fillers = (dane[zk].get('__fillers__') or {}).get('pracownicy', [])
         zmiana = _nazwa_zmiany(int(zk), litera_map)
         for f in sorted(fillers, key=lambda w: (w.get('nazwisko', ''), w.get('imie', ''))):
+            # Nieobecność jest ważniejsza niż każdy inny powód
             powod = 'nieobecny' if f.get('nieobecny') else f.get('powod', '')
             wartosci = [
                 zmiana, f.get('nazwisko', ''), f.get('imie', ''),
@@ -285,6 +301,7 @@ def _arkusz_nieprzydzieleni(ws, dane: dict, litera_map: dict) -> None:
                 c = ws.cell(row=row, column=col, value=v)
                 if 4 <= col <= 6:
                     c.alignment = _CENTER
+            # Kolor powodu: żółty to nieobecność, pomarańczowy to brak wolnych miejsc
             if powod == 'nieobecny':
                 ws.cell(row=row, column=7).fill = _WARN_FILL
             elif powod == 'capacity':

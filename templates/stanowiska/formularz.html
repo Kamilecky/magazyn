@@ -92,6 +92,7 @@
     <div class="card-body">
       <div class="row g-2">
         {% for field in form.praca_stojaca|make_list %}{% endfor %}
+        {# Przełączniki tak/nie #}
         <div class="col-md-6">
           <div class="form-check form-switch">
             {{ form.praca_stojaca }}
@@ -120,6 +121,7 @@
     </div>
   </div>
 
+  {# Przyciski na dole. „Usuń” widać tylko przy edycji i najpierw pyta o potwierdzenie #}
   <div class="d-flex gap-2">
     <button type="submit" class="btn btn-primary">
       <i class="bi bi-check-lg me-1"></i>

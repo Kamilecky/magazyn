@@ -44,6 +44,7 @@
 <form method="get" id="formFiltr" class="card mb-3 {% if arkusze_tabs %}rounded-top-0 border-top-0{% endif %}">
   <div class="card-body py-2">
     <div class="row g-2 align-items-center">
+      {# Szukanie. Ukryte pole pamięta wybraną zakładkę #}
       <div class="col-md-5">
         <input type="text" name="q" id="szukaj" class="form-control form-control-sm"
                placeholder="Szukaj po imieniu lub nazwisku…"
@@ -52,6 +53,7 @@
         <input type="hidden" name="arkusz" value="{{ arkusz_q }}">
         {% endif %}
       </div>
+      {# Przełączniki: tylko z absencjami, etatowi, agencyjni #}
       <div class="col-md-4">
         <div class="d-flex flex-wrap gap-3 pt-1 align-items-center">
           <div class="form-check form-switch mb-0">
@@ -74,6 +76,7 @@
           </div>
         </div>
       </div>
+      {# Liczba znalezionych osób i przycisk czyszczenia filtrów #}
       <div class="col-md-3 text-end">
         <span class="text-muted small fw-bold">{{ pracownicy.paginator.count }} pracowników</span>
         {% if q or arkusz_q or nieobecni or show_etat or show_apt or has_col_filters %}
@@ -215,6 +218,7 @@
   </div>
   <ul class="pagination pagination-sm mb-0">
     {% with fp=filter_params %}
+    {# Strzałka „poprzednia”. Na pierwszej stronie jest nieaktywna #}
     {% if pracownicy.has_previous %}
     <li class="page-item">
       <a class="page-link" href="?{% if fp %}{{ fp }}&{% endif %}page={{ pracownicy.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
@@ -223,17 +227,20 @@
     <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
     {% endif %}
 
+    {# Pierwsza strona i „…”, gdy jesteśmy daleko od początku #}
     {% if pr_start > 1 %}
     <li class="page-item"><a class="page-link" href="?{% if fp %}{{ fp }}&{% endif %}page=1">1</a></li>
     {% if pr_start > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
     {% endif %}
 
+    {# Numery stron wokół bieżącej #}
     {% for num in page_range %}
     <li class="page-item {% if num == pracownicy.number %}active{% endif %}">
       <a class="page-link" href="?{% if fp %}{{ fp }}&{% endif %}page={{ num }}">{{ num }}</a>
     </li>
     {% endfor %}
 
+    {# „…” i ostatnia strona, gdy jesteśmy daleko od końca #}
     {% with last_page=pracownicy.paginator.num_pages %}
     {% if pr_end < last_page %}
     {% with last_minus_1=last_page|add:"-1" %}
@@ -243,6 +250,7 @@
     {% endif %}
     {% endwith %}
 
+    {# Strzałka „następna” #}
     {% if pracownicy.has_next %}
     <li class="page-item">
       <a class="page-link" href="?{% if fp %}{{ fp }}&{% endif %}page={{ pracownicy.next_page_number }}"><i class="bi bi-chevron-right"></i></a>
@@ -311,6 +319,7 @@
 
 {% block extra_css %}
 <style>
+/* Pola filtrów pod nagłówkami tabeli. Aktywny filtr ma żółte tło */
 .col-filter-row th { padding: 3px 4px; background: #f8f9fa; }
 .col-filter {
   width: 100%; min-width: 0;
@@ -325,6 +334,7 @@
 }
 .col-filter:focus { border-color: #86b7fe; box-shadow: 0 0 0 2px rgba(13,110,253,.15); }
 .col-filter.cf-active { background: #fff3cd; border-color: #ffc107; }
+/* Te same pola w trybie ciemnym */
 [data-bs-theme="dark"] .col-filter { background: #2b3035; border-color: #495057; color: #dee2e6; }
 [data-bs-theme="dark"] .col-filter.cf-active { background: #3d3000; border-color: #ffc107; }
 [data-bs-theme="dark"] .col-filter-row th { background: #212529; }
